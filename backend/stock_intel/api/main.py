@@ -10,10 +10,10 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .. import auth, brief, symbols
+from .. import auth, brief, finsummary, symbols
 from ..config import get_settings
 from ..db import db_ready, get_session, init_db
-from ..models import Bar, Document, FetchLog, Security, User, WatchItem
+from ..models import Bar, Document, FetchLog, Fundamental, Security, User, WatchItem
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -156,6 +156,32 @@ def feed(kind: str = "flash", limit: int = 50, _: User = Depends(auth.current_us
                       .order_by(Document.published_at.desc()).limit(min(limit, 200)))
     return [{"symbol": r.symbol, "title": r.title, "url": r.url, "published_at": r.published_at, "extra": r.extra}
             for r in rows]
+
+
+@app.get("/api/securities/{raw}/fundamentals")
+def fundamentals(raw: str, _: User = Depends(auth.current_user), db: Session = Depends(get_session)):
+    """Last 8 periods per span as a metric x period table, plus the same summary lines the AI brief sees."""
+    sym = _canonical(raw)
+    region = symbols.parse(sym).region
+    rows = list(db.scalars(select(Fundamental).where(Fundamental.symbol == sym)))
+    tables = []
+    for span in (("Q", "FY", "I") if region == "US" else ("YTD",)):
+        mine = [r for r in rows if r.span == span]
+        periods = sorted({r.period_end for r in mine}, reverse=True)[:8]
+        if not periods:
+            continue
+        cell = {(r.metric, r.period_end): r for r in mine}
+        table_rows = []
+        for m in finsummary.ORDER:
+            vals = [cell.get((m, p)) for p in periods]
+            if any(vals):
+                table_rows.append({"metric": m, "label": finsummary.METRIC_LABEL[m],
+                                   "values": [finsummary.fmt_value(m, v.value, v.unit) if v else "" for v in vals]})
+        tables.append({"span": span, "title": {"YTD": "累计口径（年初至报告期末）", "Q": "单季度", "FY": "全年",
+                                               "I": "时点（资产负债表）"}[span],
+                       "periods": [p.date().isoformat() for p in periods], "rows": table_rows})
+    return {"summary": finsummary.summary_lines(db, sym, region), "tables": tables,
+            "source": {"CN": "新浪财经财务摘要", "HK": "东方财富港股财务指标", "US": "SEC EDGAR XBRL"}[region]}
 
 
 @app.post("/api/securities/{raw}/brief")

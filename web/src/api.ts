@@ -36,6 +36,8 @@ export type Doc = {
   kind: string; source: string; title: string; url: string; published_at: string | null;
   extra: Record<string, unknown>; symbol?: string | null;
 };
+export type FinTable = { span: string; title: string; periods: string[]; rows: { metric: string; label: string; values: string[] }[] };
+export type Fundamentals = { summary: string[]; tables: FinTable[]; source: string };
 export type WatchRow = { symbol: string; name: string };
 export type FetchRow = { job: string; source: string; started_at: string; seconds: number; ok: boolean; rows: number; error: string };
 
@@ -50,6 +52,7 @@ export const api = {
   bars: (s: string, freq: string) => req<Bars>("GET", `/api/securities/${encodeURIComponent(s)}/bars?freq=${freq}`),
   docs: (s: string, kind?: string) =>
     req<Doc[]>("GET", `/api/securities/${encodeURIComponent(s)}/documents${kind ? `?kind=${kind}` : ""}`),
+  fundamentals: (s: string) => req<Fundamentals>("GET", `/api/securities/${encodeURIComponent(s)}/fundamentals`),
   regenerateBrief: (s: string) => req<Doc>("POST", `/api/securities/${encodeURIComponent(s)}/brief`),
   feed: (kind: "flash" | "lhb") => req<Doc[]>("GET", `/api/feed?kind=${kind}`),
   watchlist: () => req<WatchRow[]>("GET", "/api/watchlist"),

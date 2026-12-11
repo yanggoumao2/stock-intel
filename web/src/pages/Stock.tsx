@@ -3,9 +3,11 @@ import { useParams } from "react-router-dom";
 import { api, fmtNum, fmtTime, type Bars, type Doc, type SecurityInfo, type WatchRow } from "../api";
 import Chart from "../Chart";
 import Brief from "../Brief";
+import Financials from "../Financials";
 
 const TABS: { kind: string; label: string; markets?: string[] }[] = [
   { kind: "brief", label: "AI 简报" },
+  { kind: "financials", label: "财务" },
   { kind: "announcement", label: "公告", markets: ["SH", "SZ", "BJ"] },
   { kind: "filing", label: "SEC 文件", markets: ["US"] },
   { kind: "news", label: "新闻" },
@@ -45,6 +47,7 @@ export default function Stock({ watch, onWatchChange }: { watch: WatchRow[]; onW
 
   const loadDocs = () => {
     if (!canon || !tab) return;
+    if (tab === "financials") return setDocs([]);
     setDocs(null);
     api.docs(canon, tab).then(setDocs).catch(() => setDocs([]));
   };
@@ -90,7 +93,7 @@ export default function Stock({ watch, onWatchChange }: { watch: WatchRow[]; onW
             <button key={t.kind} className={tab === t.kind ? "on" : ""} onClick={() => setTab(t.kind)}>{t.label}</button>
           ))}
         </div>
-        {docs === null ? <div className="muted">加载中…</div> : tab === "brief" ? (
+        {tab === "financials" ? <Financials symbol={canon} /> : docs === null ? <div className="muted">加载中…</div> : tab === "brief" ? (
           <Brief symbol={canon} docs={docs} reload={loadDocs} />
         ) : docs.length === 0 ? (
           <div className="muted">暂无{watched ? "" : "（加入自选后开始抓取新闻、研报和 SEC 文件）"}</div>

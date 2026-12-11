@@ -95,3 +95,16 @@ class FetchLog(Base):
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     rows: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str] = mapped_column(Text, default="")
+
+
+class Fundamental(Base):
+    """Financial statement value; see sources/fundamentals.py for span and metric meanings."""
+
+    __tablename__ = "fundamentals"
+    symbol: Mapped[str] = mapped_column(String(24), primary_key=True)
+    period_end: Mapped[datetime] = mapped_column(primary_key=True)
+    span: Mapped[str] = mapped_column(String(4), primary_key=True)
+    metric: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[float] = mapped_column(Float)
+    unit: Mapped[str] = mapped_column(String(16), default="")
+    source: Mapped[str] = mapped_column(String(32), default="")

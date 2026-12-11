@@ -11,6 +11,7 @@ from .. import brief, ingest, symbols
 from ..db import session_scope
 from ..models import Bar, FetchLog, Security, WatchItem
 from ..sources import akshare_src as aks
+from ..sources import fundamentals as fin
 from ..sources import sec
 
 log = logging.getLogger("stock_intel.jobs")
@@ -88,6 +89,7 @@ def job_backfill_missing() -> None:
         job_cn_disclosures(cn)
     if us:
         job_us_filings(us)
+    job_fundamentals(missing)
 
 
 def cn_trading_now(now: datetime | None = None) -> bool:
@@ -177,3 +179,27 @@ def job_briefs(region: str | None = None) -> None:
                 return 1
 
         _record(f"brief:{s}", "llm", run)
+
+
+# ---------- financial statements ----------
+def job_fundamentals(syms: list[str] | None = None) -> None:
+    syms = syms if syms is not None else watched()
+    with session_scope() as db:
+        ciks = dict(db.execute(select(Security.symbol, Security.cik).where(Security.symbol.in_(syms))).all())
+    for s in syms:
+        region = symbols.parse(s).region
+        if region == "CN":
+            fetch, source = (lambda s=s: fin.fetch_cn(s)), "sina"
+        elif region == "HK":
+            fetch, source = (lambda s=s: fin.fetch_hk(s)), "eastmoney"
+        elif ciks.get(s):
+            fetch, source = (lambda s=s: fin.fetch_us(s, ciks[s])), "sec"
+        else:
+            continue
+
+        def run(fetch=fetch):
+            recs = fetch()
+            with session_scope() as db:
+                return ingest.upsert_fundamentals(db, recs)
+
+        _record(f"fundamentals:{s}", source, run)

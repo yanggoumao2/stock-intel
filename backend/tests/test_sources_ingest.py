@@ -153,3 +153,23 @@ def test_rekey_documents_merges_old_cross_source_duplicates(tmp_path, monkeypatc
         assert [r.source for r in rows] == ["eastmoney", "cls"]  # earliest copy kept
         assert not any(r.dedup_key.startswith(("old", "tmp:")) for r in rows)
     get_settings.cache_clear()
+
+
+def test_init_db_tolerates_table_created_by_the_other_process(tmp_path, monkeypatch):
+    """Web and worker start together; one may create a new table between the other's check and create."""
+    from sqlalchemy.exc import OperationalError
+    from stock_intel.db import Base
+
+    real = Base.metadata.create_all
+    calls = {"n": 0}
+
+    def racy(engine, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            real(engine, **kw)  # the "other process" wins the race
+            raise OperationalError("CREATE TABLE fundamentals", {}, Exception("table fundamentals already exists"))
+        return real(engine, **kw)
+
+    monkeypatch.setattr(Base.metadata, "create_all", racy)
+    dbmod.init_db(f"sqlite:///{tmp_path / 'race.db'}")
+    assert calls["n"] == 2

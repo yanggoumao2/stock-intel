@@ -11,7 +11,9 @@ import requests
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import symbols
 from .config import get_settings
+from .finsummary import summary_lines
 from .models import Bar, Document, Security
 
 KINDS = ("announcement", "filing", "news", "research", "lhb")
@@ -19,10 +21,11 @@ KIND_LABEL = {"announcement": "公告", "filing": "SEC文件", "news": "新闻",
 
 SYSTEM = (
     "你是严谨的证券研究助理。只依据用户给出的行情统计和资料条目写简报，不得使用任何其他知识或臆测；"
-    "每条判断后用方括号标注依据的条目编号，例如 [D2]，行情统计记为 [行情]；方括号里只能写条目编号或“行情”。"
+    "每条判断后用方括号标注依据的条目编号，例如 [D2]；行情统计记为 [行情]，财务摘要记为 [财务]；方括号里只能写这三类。"
+    "财务数字照抄财务摘要，不要自己计算同比或换算单位；注意区分累计、单季和全年口径。"
     "不要逐条列举资料没有涉及的事项；某部分资料不足时，用一句“现有资料不足以判断”带过。"
     "不要凭常识推断公司所属行业、概念或业务；某条资料没有点名该公司时，只能作为市场背景，不能当作公司的事。"
-    "不要给出买卖建议或目标价。用简体中文，总长度不超过 400 字。"
+    "不要给出买卖建议或目标价。用简体中文，总长度不超过 500 字。"
 )
 
 # look-back per kind: research reports and announcements stay relevant longer than news
@@ -73,12 +76,14 @@ def gather(db: Session, symbol: str, per_kind: int = 8) -> tuple[dict | None, li
     return price_stats(bars), docs
 
 
-def build_prompt(name: str, symbol: str, stats: dict | None, docs: list[Document]) -> str:
+def build_prompt(name: str, symbol: str, stats: dict | None, docs: list[Document],
+                 fin_lines: list[str] | None = None) -> str:
     lines = [f"标的：{name}（{symbol}）", "", "【行情统计】（前复权日线，已由程序计算）"]
     if stats:
         lines.append("; ".join(f"{k}={v}" for k, v in stats.items() if v is not None))
     else:
         lines.append("无行情数据")
+    lines += ["", "【财务摘要】（最近一期财报，同比已由程序计算）"] + (fin_lines or ["无财务数据"])
     lines += ["", f"【资料条目】（公告近 90 天、研报近 180 天、新闻近 30 天，共 {len(docs)} 条）"]
     for i, d in enumerate(docs, 1):
         when = d.published_at.date().isoformat() if d.published_at else "日期未知"
@@ -88,8 +93,8 @@ def build_prompt(name: str, symbol: str, stats: dict | None, docs: list[Document
         elif d.kind == "news" and d.extra.get("snippet"):
             extra = f"：{str(d.extra['snippet'])[:120]}"
         lines.append(f"[D{i}] {when} {KIND_LABEL.get(d.kind, d.kind)} {d.title}{extra}")
-    lines += ["", "请按以下结构输出：1) 走势概况 2) 近期重要事项（按重要性，不必逐条罗列例行公告）"
-              "3) 值得关注的风险或待确认点（只写资料中出现的）。"]
+    lines += ["", "请按以下结构输出：1) 走势概况 2) 财务表现 3) 近期重要事项（按重要性，不必逐条罗列例行公告）"
+              "4) 值得关注的风险或待确认点（只写资料和财务摘要中出现的）。"]
     return "\n".join(lines)
 
 
@@ -108,15 +113,16 @@ def call_llm(prompt: str) -> str:
 
 def make_brief(db: Session, symbol: str) -> Document | None:
     stats, docs = gather(db, symbol)
-    if stats is None and not docs:
+    fin_lines = summary_lines(db, symbol, symbols.parse(symbol).region)
+    if stats is None and not docs and not fin_lines:
         return None
     sec = db.get(Security, symbol)
-    prompt = build_prompt(sec.name if sec else symbol, symbol, stats, docs)
+    prompt = build_prompt(sec.name if sec else symbol, symbol, stats, docs, fin_lines)
     text = call_llm(prompt)
     refs = [{"id": f"D{i}", "kind": d.kind, "title": d.title, "url": d.url,
              "date": d.published_at.date().isoformat() if d.published_at else None} for i, d in enumerate(docs, 1)]
     now = datetime.now().replace(microsecond=0)
     return Document(symbol=symbol, kind="brief", source="llm", title=f"AI 简报 {now:%Y-%m-%d %H:%M}",
-                    published_at=now, extra={"content": text, "stats": stats, "refs": refs,
+                    published_at=now, extra={"content": text, "stats": stats, "refs": refs, "financials": fin_lines,
                                              "model": get_settings().llm_model},
                     dedup_key=f"brief|{symbol}|{now.isoformat()}")

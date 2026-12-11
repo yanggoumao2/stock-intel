@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -46,7 +47,13 @@ def init_db(url: str | None = None) -> Engine:
 
     _engine = make_engine(url or get_settings().db_url)
     _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
-    Base.metadata.create_all(_engine)
+    try:
+        Base.metadata.create_all(_engine)
+    except OperationalError as e:
+        # web and worker start together; if the other process created a new table first, just re-check
+        if "already exists" not in str(e):
+            raise
+        Base.metadata.create_all(_engine)
     return _engine
 
 

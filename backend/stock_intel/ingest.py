@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Bar, Document, Security
+from .models import Bar, Document, Fundamental, Security
 from .sources.base import BarRec, DocRec, SecRec
 
 
@@ -88,3 +88,15 @@ def insert_documents(db: Session, recs: Iterable[DocRec]) -> int:
 
 def last_bar_ts(db: Session, symbol: str, freq: str):
     return db.scalar(select(func.max(Bar.ts)).where(Bar.symbol == symbol, Bar.freq == freq))
+
+
+def upsert_fundamentals(db: Session, recs) -> int:
+    rows = [{"symbol": r.symbol, "period_end": r.period_end, "span": r.span, "metric": r.metric,
+             "value": r.value, "unit": r.unit, "source": r.source} for r in recs]
+    for part in _chunks(rows):
+        stmt = _insert(db, Fundamental).values(part)
+        db.execute(stmt.on_conflict_do_update(
+            index_elements=["symbol", "period_end", "span", "metric"],
+            set_={"value": stmt.excluded.value, "unit": stmt.excluded.unit, "source": stmt.excluded.source}))
+    db.commit()
+    return len(rows)
