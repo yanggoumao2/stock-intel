@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, fmtTime, type Doc } from "./api";
+import { api, fmtTime, type Doc } from "../api";
 
 type Ref = { id: string; kind: string; title: string; url: string; date: string | null };
 
@@ -37,8 +37,8 @@ export default function Brief({ symbol, docs, reload }: { symbol: string; docs: 
 
   return (
     <div className="brief">
-      <div className="row between">
-        <span className="muted small">
+      <div className="row between wrap">
+        <span className="muted small mono">
           {latest ? `${fmtTime(latest.published_at)} · 模型 ${String(latest.extra.model ?? "")} · 只依据本站已抓取的数据` : "还没有简报"}
         </span>
         <button onClick={regen} disabled={busy}>{busy ? "生成中（约半分钟）…" : "重新生成"}</button>
@@ -59,7 +59,7 @@ export default function Brief({ symbol, docs, reload }: { symbol: string; docs: 
               </ol>
             </details>
           )}
-          <p className="muted small">AI 生成内容可能有误，仅供参考，不构成投资建议。</p>
+          <p className="disclaimer">AI 生成内容可能有误，仅供参考，不构成投资建议。</p>
         </>
       )}
     </div>

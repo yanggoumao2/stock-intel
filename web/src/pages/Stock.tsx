@@ -1,115 +1,215 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, fmtNum, fmtTime, type Bars, type Doc, type SecurityInfo, type WatchRow } from "../api";
-import Chart from "../Chart";
-import Brief from "../Brief";
-import Financials from "../Financials";
+import { api, fmtNum, fmtPrice, fmtTime, type Bars, type Doc, type LhbRow, type SecurityInfo } from "../api";
+import { isCN, useApp } from "../store";
+import { Async, Icon, Loading, MarketTag, Panel, Pct, useToast } from "../components/ui";
+import KLine, { type Overlay, type SubInd } from "../components/KLine";
+import Brief from "../components/Brief";
+import Financials from "../components/Financials";
+import LhbTable from "../components/LhbTable";
+import AlertForm from "../components/AlertForm";
 
-const TABS: { kind: string; label: string; markets?: string[] }[] = [
-  { kind: "brief", label: "AI 简报" },
-  { kind: "financials", label: "财务" },
+const FREQS = [
+  { f: "5m", label: "5分", cn: true },
+  { f: "1d", label: "日K" },
+  { f: "1w", label: "周K" },
+  { f: "1M", label: "月K" },
+];
+const OVERLAYS: Overlay[] = ["MA", "EMA", "BOLL"];
+const SUBS: SubInd[] = ["VOL", "MACD", "KDJ", "RSI"];
+const DOC_KINDS = [
   { kind: "announcement", label: "公告", markets: ["SH", "SZ", "BJ"] },
   { kind: "filing", label: "SEC 文件", markets: ["US"] },
   { kind: "news", label: "新闻" },
   { kind: "research", label: "研报", markets: ["SH", "SZ", "BJ"] },
-  { kind: "lhb", label: "龙虎榜", markets: ["SH", "SZ", "BJ"] },
 ];
 
-export default function Stock({ watch, onWatchChange }: { watch: WatchRow[]; onWatchChange: () => void }) {
-  const { symbol = "" } = useParams();
-  const [info, setInfo] = useState<SecurityInfo | null>(null);
-  const [err, setErr] = useState("");
-  const [freq, setFreq] = useState("1d");
-  const [bars, setBars] = useState<Bars | null>(null);
-  const [tab, setTab] = useState("");
+function load<T>(key: string, def: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : def; } catch { return def; }
+}
+function save(key: string, v: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ }
+}
+
+function Docs({ symbol, market, watched }: { symbol: string; market: string; watched: boolean }) {
+  const kinds = DOC_KINDS.filter((k) => !k.markets || k.markets.includes(market));
+  const [kind, setKind] = useState(kinds[0].kind);
   const [docs, setDocs] = useState<Doc[] | null>(null);
-
   useEffect(() => {
-    setInfo(null); setErr(""); setBars(null); setFreq("1d");
-    api.security(symbol).then(setInfo).catch((e) => setErr(e.message));
-  }, [symbol]);
-
-  const canon = info?.symbol ?? "";
-  const tabs = TABS.filter((t) => !t.markets || (info && t.markets.includes(info.market)));
-  const isCN = info ? ["SH", "SZ", "BJ"].includes(info.market) : false;
-
-  useEffect(() => {
-    if (!canon) return;
-    const load = () => api.bars(canon, freq).then(setBars).catch(() => setBars(null));
-    load();
-    const t = setInterval(load, freq === "1d" ? 300_000 : 60_000);
-    return () => clearInterval(t);
-  }, [canon, freq]);
-
-  useEffect(() => {
-    if (info && !tabs.some((t) => t.kind === tab)) setTab(tabs[0].kind);
-  }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const loadDocs = () => {
-    if (!canon || !tab) return;
-    if (tab === "financials") return setDocs([]);
     setDocs(null);
-    api.docs(canon, tab).then(setDocs).catch(() => setDocs([]));
-  };
-  useEffect(loadDocs, [canon, tab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (err) return <div className="card error">{err}</div>;
-  if (!info) return <div className="muted">加载中…</div>;
-
-  const watched = watch.some((w) => w.symbol === canon);
-  const q = info.quote;
-  const toggle = () => (watched ? api.unwatch(canon) : api.watch(canon)).then(onWatchChange);
-
+    api.docs(symbol, kind).then(setDocs).catch(() => setDocs([]));
+  }, [symbol, kind]);
   return (
-    <div className="stock">
-      <section className="card head">
-        <div>
-          <h1>{info.name || canon} <span className="muted">{canon}</span></h1>
-          {q ? (
-            <div className="quote">
-              <span className={`price ${q.change_pct == null ? "" : q.change_pct >= 0 ? "up" : "down"}`}>{q.close.toFixed(2)}</span>
-              {q.change_pct != null && <span className={q.change_pct >= 0 ? "up" : "down"}>{q.change_pct >= 0 ? "+" : ""}{q.change_pct.toFixed(2)}%</span>}
-              <span className="muted small">{q.date} · 开 {q.open.toFixed(2)} 高 {q.high.toFixed(2)} 低 {q.low.toFixed(2)} · 成交额 {fmtNum(q.amount)} {info.currency}</span>
-            </div>
-          ) : (
-            <div className="muted small">{watched ? "历史行情正在抓取，约一分钟后刷新。" : "加入自选后开始抓取行情。"}</div>
-          )}
-        </div>
-        <button className={watched ? "" : "primary"} onClick={toggle}>{watched ? "移出自选" : "加自选"}</button>
-      </section>
-
-      <section className="card">
-        <div className="seg">
-          <button className={freq === "1d" ? "on" : ""} onClick={() => setFreq("1d")}>日 K</button>
-          {isCN && <button className={freq === "5m" ? "on" : ""} onClick={() => setFreq("5m")}>5 分钟</button>}
-        </div>
-        {bars && bars.bars.length > 0 ? <Chart data={bars} /> : <div className="chart empty muted">暂无行情数据</div>}
-        <div className="muted small">日 K 为前复权，数据来自新浪财经{isCN ? "；交易时段每 5 分钟刷新分钟线" : "；收盘后更新"}。</div>
-      </section>
-
-      <section className="card">
-        <div className="tabs">
-          {tabs.map((t) => (
-            <button key={t.kind} className={tab === t.kind ? "on" : ""} onClick={() => setTab(t.kind)}>{t.label}</button>
-          ))}
-        </div>
-        {tab === "financials" ? <Financials symbol={canon} /> : docs === null ? <div className="muted">加载中…</div> : tab === "brief" ? (
-          <Brief symbol={canon} docs={docs} reload={loadDocs} />
-        ) : docs.length === 0 ? (
-          <div className="muted">暂无{watched ? "" : "（加入自选后开始抓取新闻、研报和 SEC 文件）"}</div>
-        ) : (
+    <>
+      <div className="subtabs">
+        {kinds.map((k) => <button key={k.kind} className={`chip ${kind === k.kind ? "on" : ""}`} onClick={() => setKind(k.kind)}>{k.label}</button>)}
+      </div>
+      <Async data={docs} empty={watched ? "暂无" : "暂无（加入自选后开始抓取新闻、研报和公告）"}>
+        {(ds) => (
           <ul className="docs">
-            {docs.map((d, i) => (
+            {ds.map((d, i) => (
               <li key={i}>
-                <span className="time">{fmtTime(d.published_at)}</span>
-                {d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.title}</a> : <span>{d.title}</span>}
-                {d.kind === "research" && <span className="muted small"> {String(d.extra.org ?? "")} · {String(d.extra.rating ?? "")}</span>}
-                {d.kind === "news" && d.extra.origin ? <span className="muted small"> {String(d.extra.origin)}</span> : null}
+                <span className="t">{fmtTime(d.published_at)}</span>
+                <span>
+                  {d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.title}</a> : d.title}
+                  {d.kind === "research" && <span className="meta">{String(d.extra.org ?? "")} · {String(d.extra.rating ?? "")}</span>}
+                  {d.kind === "news" && d.extra.origin ? <span className="meta">{String(d.extra.origin)}</span> : null}
+                </span>
               </li>
             ))}
           </ul>
         )}
+      </Async>
+    </>
+  );
+}
+
+function StockLhb({ symbol }: { symbol: string }) {
+  const [rows, setRows] = useState<LhbRow[] | null>(null);
+  useEffect(() => { setRows(null); api.stockLhb(symbol, 30).then(setRows).catch(() => setRows([])); }, [symbol]);
+  return <Async data={rows} empty="近期没有上榜记录">{(r) => <div style={{ margin: "0 calc(-1 * var(--s3))" }}><LhbTable rows={r} withDate /></div>}</Async>;
+}
+
+function BriefTab({ symbol }: { symbol: string }) {
+  const [docs, setDocs] = useState<Doc[] | null>(null);
+  const reload = () => api.docs(symbol, "brief").then(setDocs).catch(() => setDocs([]));
+  useEffect(() => { setDocs(null); reload(); }, [symbol]); // eslint-disable-line react-hooks/exhaustive-deps
+  return docs === null ? <Loading /> : <Brief symbol={symbol} docs={docs} reload={reload} />;
+}
+
+export default function Stock() {
+  const { symbol = "" } = useParams();
+  const { watch, quotes, reloadWatch } = useApp();
+  const [info, setInfo] = useState<SecurityInfo | null>(null);
+  const [err, setErr] = useState("");
+  const [freq, setFreq] = useState("1d");
+  const [bars, setBars] = useState<Bars | null | undefined>(undefined);
+  const [overlays, setOverlays] = useState<Overlay[]>(() => load("si.overlays", ["MA"]));
+  const [sub, setSub] = useState<SubInd>(() => load("si.sub", "VOL"));
+  const [tab, setTab] = useState("brief");
+  const [alerting, setAlerting] = useState(false);
+  const [toast, say] = useToast();
+
+  useEffect(() => {
+    setInfo(null); setErr(""); setBars(undefined); setFreq("1d"); setTab("brief");
+    api.security(symbol).then(setInfo).catch((e) => setErr(e.message));
+  }, [symbol]);
+
+  const canon = info?.symbol ?? "";
+  const cn = info ? isCN(info.market) : false;
+
+  useEffect(() => {
+    if (!canon) return;
+    setBars(undefined);
+    const ld = () => api.bars(canon, freq).then(setBars).catch(() => setBars(null));
+    ld();
+    const t = setInterval(ld, freq === "5m" ? 60_000 : 300_000);
+    return () => clearInterval(t);
+  }, [canon, freq]);
+
+  useEffect(() => save("si.overlays", overlays), [overlays]);
+  useEffect(() => save("si.sub", sub), [sub]);
+
+  if (err) return <Panel><div className="empty error">{err}</div></Panel>;
+  if (!info) return <Loading />;
+
+  const watched = watch.some((w) => w.symbol === canon);
+  const wq = quotes?.find((q) => q.symbol === canon);
+  const q = info.quote;
+  const last = wq?.last ?? q?.close ?? null;
+  const chg = wq?.change_pct ?? q?.change_pct ?? null;
+  const d = chg == null ? "" : chg >= 0 ? "up" : "down";
+  const toggleWatch = () => (watched ? api.unwatch(canon) : api.watch(canon))
+    .then(() => { reloadWatch(); say(watched ? "已移出自选" : "已加入自选，行情约一分钟内开始抓取"); })
+    .catch((e) => say(e.message));
+  const tabs = [
+    { k: "brief", label: "AI 简报" },
+    { k: "fin", label: "财务" },
+    { k: "docs", label: "资料" },
+    ...(cn ? [{ k: "lhb", label: "龙虎榜" }] : []),
+  ];
+
+  return (
+    <div className="page">
+      <section className="panel">
+        <div className="quote-h">
+          <div className="id">
+            <h1>{info.name || canon} <MarketTag market={info.market} /></h1>
+            <span className="sym">{canon}{info.currency ? ` · ${info.currency}` : ""}</span>
+          </div>
+          {last != null ? (
+            <div className="big">
+              <span className={`px num ${d}`}>{fmtPrice(last)}</span>
+              <span className={`chg num ${d}`}>
+                {chg != null && q && last != null ? `${chg >= 0 ? "+" : ""}${(last - last / (1 + chg / 100)).toFixed(2)} ` : ""}<Pct v={chg} />
+              </span>
+            </div>
+          ) : (
+            <div className="muted small">{watched ? "历史行情正在抓取，约一分钟后刷新。" : "加入自选后开始抓取行情。"}</div>
+          )}
+          {q && (
+            <div className="stats num">
+              <div><span>开</span><span>{fmtPrice(wq?.open ?? q.open)}</span></div>
+              <div><span>高</span><span className="up">{fmtPrice(wq?.high ?? q.high)}</span></div>
+              <div><span>低</span><span className="down">{fmtPrice(wq?.low ?? q.low)}</span></div>
+              <div><span>日期</span><span>{(wq?.date ?? q.date)?.slice(5)}</span></div>
+              <div><span>量</span><span>{fmtNum(wq?.volume ?? q.volume, 0)}</span></div>
+              <div><span>额</span><span>{fmtNum(wq?.amount ?? q.amount)}</span></div>
+            </div>
+          )}
+          <div className="acts">
+            <button className={watched ? "watching" : "primary"} onClick={toggleWatch}>
+              <Icon name="star" size={14} />{watched ? "已自选" : "加自选"}
+            </button>
+            <button onClick={() => setAlerting(true)}><Icon name="bell" size={14} />设提醒</button>
+          </div>
+        </div>
       </section>
+
+      <section className="panel kline-panel">
+        <div className="chart-bar">
+          <div className="seg">
+            {FREQS.filter((f) => !f.cn || cn).map((f) => (
+              <button key={f.f} className={freq === f.f ? "on" : ""} onClick={() => setFreq(f.f)}>{f.label}</button>
+            ))}
+          </div>
+          <span className="lbl hide-m">主图</span>
+          <div className="seg">
+            {OVERLAYS.map((o) => (
+              <button key={o} className={overlays.includes(o) ? "on" : ""}
+                onClick={() => setOverlays(overlays.includes(o) ? overlays.filter((x) => x !== o) : [...overlays, o])}>{o}</button>
+            ))}
+          </div>
+          <span className="lbl hide-m">副图</span>
+          <div className="seg">
+            {SUBS.map((s) => <button key={s} className={sub === s ? "on" : ""} onClick={() => setSub(s)}>{s}</button>)}
+          </div>
+        </div>
+        {bars === undefined ? <div className="kline"><div className="empty" style={{ display: "grid" }}><Loading /></div></div> :
+          bars && bars.bars.length > 0 ? <KLine data={bars} overlays={overlays} sub={sub} /> :
+          <div className="kline"><div className="empty" style={{ display: "grid" }}>暂无行情数据</div></div>}
+        <div className="chart-note">
+          {freq === "5m" ? "5 分钟线，交易时段每 5 分钟刷新" : "前复权；周 / 月 K 由日 K 聚合"}，数据来自新浪财经。指标在浏览器端计算。
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="tabs">
+          {tabs.map((t) => <button key={t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)}>{t.label}</button>)}
+        </div>
+        <div className="panel-b">
+          {tab === "brief" && <BriefTab symbol={canon} />}
+          {tab === "fin" && <Financials symbol={canon} />}
+          {tab === "docs" && <Docs symbol={canon} market={info.market} watched={watched} />}
+          {tab === "lhb" && <StockLhb symbol={canon} />}
+        </div>
+      </section>
+
+      {alerting && (
+        <AlertForm symbol={canon} name={info.name} last={last} onClose={() => setAlerting(false)}
+          onSaved={() => { setAlerting(false); say("提醒已保存，可在“提醒”页管理"); }} />
+      )}
+      {toast}
     </div>
   );
 }

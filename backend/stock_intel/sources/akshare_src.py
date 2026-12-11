@@ -186,6 +186,12 @@ def fetch_cls_flash() -> list[DocRec]:
 
 
 # ---------------- A-share market tables (dragon-tiger list) ----------------
+# numeric columns of stock_lhb_detail_em kept in Document.extra (the last four were added 2026-12-11;
+# rows stored before that only have the first five)
+LHB_NUM_COLS = ("收盘价", "涨跌幅", "龙虎榜净买额", "龙虎榜买入额", "龙虎榜卖出额",
+                "龙虎榜成交额", "市场总成交额", "换手率", "流通市值")
+
+
 def to_lhb(df: pd.DataFrame) -> list[DocRec]:
     out = []
     for r in df.to_dict("records"):
@@ -195,8 +201,8 @@ def to_lhb(df: pd.DataFrame) -> list[DocRec]:
             continue
         out.append(DocRec(sym, "lhb", "eastmoney", f"龙虎榜：{r.get('解读') or ''}".rstrip("："), "",
                           _ts(r.get("上榜日")),
-                          {k: fnum(r.get(k)) for k in ("收盘价", "涨跌幅", "龙虎榜净买额", "龙虎榜买入额", "龙虎榜卖出额")}
-                          | {"reason": str(r.get("上榜原因") or "")}))
+                          {k: fnum(r.get(k)) for k in LHB_NUM_COLS}
+                          | {"reason": str(r.get("上榜原因") or ""), "name": str(r.get("名称") or "").strip()}))
     return out
 
 
@@ -207,3 +213,50 @@ def fetch_lhb(date: str) -> list[DocRec]:
     except TypeError:  # akshare raises on an empty upstream reply (list not yet published / non-trading day)
         return []
     return [] if df is None or df.empty else to_lhb(df)
+
+
+# ---------------- indices ----------------
+# Checked against the akshare 1.20.76 source on 2026-12-11; NOT yet run against the live network
+# (Cage cannot reach these hosts). Verify on the workstation before relying on them.
+#   index_zh_daily_sina(symbol="sh000001")  -> date, open, high, low, close, volume   (Sina hisdata js)
+#   index_hk_daily_sina(symbol="HSI")       -> date, open, high, low, close, volume   (Sina HK klc2_kl.js)
+#   index_us_daily_sina(symbol=".IXIC")     -> date, open, high, low, close, volume, amount
+#   index_zh_spot_sina()  -> 代码 (e.g. sh000001), 名称, 最新价, 涨跌额, 涨跌幅, 昨收, 今开, 最高, 最低, 成交量, 成交额
+#                            (pages through every Sina A-share index, ~80 per request)
+#   index_hk_spot_sina()  -> 代码, 名称, 最新价, 涨跌额, 涨跌幅, 昨收, 今开, 最高, 最低  (one hq.sinajs.cn request)
+def fetch_index_daily(key: str, region: str) -> list[BarRec]:
+    """Daily bars for one index, stored under the bar symbol '^' + key."""
+    ak = _ak()
+    LIMITER.wait("sina")
+    if region == "CN":
+        df = ak.index_zh_daily_sina(symbol=key)
+    elif region == "HK":
+        df = ak.index_hk_daily_sina(symbol=key)
+    else:
+        df = ak.index_us_daily_sina(symbol=key)
+    return [] if df is None or df.empty else to_bars(df, "^" + key)
+
+
+def to_index_spot(df: pd.DataFrame, keys: dict[str, str], day: datetime) -> list[tuple[BarRec, float | None]]:
+    """Spot rows -> (today's provisional daily bar, the spot's previous close) for the wanted indices.
+
+    `keys` maps the normalised spot code (upper case, 'HK' prefix removed) to the index key. Volume is left
+    empty because spot volume units differ from the daily history; the next daily fetch fills it.
+    """
+    out = []
+    for r in df.to_dict("records"):
+        code = str(r.get("代码") or "").strip().upper()
+        code = code[2:] if code.startswith("HK") else code
+        key = keys.get(code)
+        last, o, h, l = (fnum(r.get(k)) for k in ("最新价", "今开", "最高", "最低"))
+        if key is None or not last or not o or not h or not l:
+            continue
+        out.append((BarRec("^" + key, "1d", day, o, h, l, last), fnum(r.get("昨收"))))
+    return out
+
+
+def fetch_index_spot(region: str, keys: list[str], day: datetime) -> list[tuple[BarRec, float | None]]:
+    ak = _ak()
+    LIMITER.wait("sina")
+    df = ak.index_zh_spot_sina() if region == "CN" else ak.index_hk_spot_sina()
+    return [] if df is None or df.empty else to_index_spot(df, {k.upper(): k for k in keys}, day)

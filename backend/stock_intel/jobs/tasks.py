@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
-from .. import brief, ingest, symbols
+from .. import alerts, brief, ingest, market, symbols
 from ..db import session_scope
 from ..models import Bar, FetchLog, Security, WatchItem
 from ..sources import akshare_src as aks
@@ -71,6 +71,7 @@ def job_daily_bars(syms: list[str] | None = None, lookback_days: int = 10) -> No
                 return ingest.upsert_bars(db, bars, "sina")
 
         _record(f"daily_bars:{s}", "sina", run)
+    job_alerts_price()
 
 
 def job_backfill_missing() -> None:
@@ -90,6 +91,17 @@ def job_backfill_missing() -> None:
     if us:
         job_us_filings(us)
     job_fundamentals(missing)
+
+
+def _in_windows(now: datetime, windows: tuple[tuple[str, str], ...]) -> bool:
+    if now.weekday() >= 5:
+        return False
+    t = now.strftime("%H:%M")
+    return any(a <= t <= b for a, b in windows)
+
+
+def hk_trading_now(now: datetime | None = None) -> bool:
+    return _in_windows(now or datetime.now(), (("09:30", "12:01"), ("13:00", "16:11")))
 
 
 def cn_trading_now(now: datetime | None = None) -> bool:
@@ -112,6 +124,7 @@ def job_minute_cn() -> None:
                 return ingest.upsert_bars(db, bars, "sina")
 
         _record(f"minute_cn:{s}", "sina", run)
+    job_alerts_price()
 
 
 # ---------- documents ----------
@@ -128,6 +141,7 @@ def job_cn_notices(days: int = 2) -> None:
     for i in range(days):
         d = (date.today() - timedelta(days=i)).strftime("%Y%m%d")
         _docs(f"cn_notices:{d}", "eastmoney", lambda d=d: aks.fetch_notices_em(d))
+    job_alerts_announcements()
 
 
 def job_cn_disclosures(syms: list[str] | None = None, days: int = 90) -> None:
@@ -136,6 +150,7 @@ def job_cn_disclosures(syms: list[str] | None = None, days: int = 90) -> None:
     end = date.today().strftime("%Y%m%d")
     for s in syms if syms is not None else watched("CN"):
         _docs(f"cn_disclosures:{s}", "cninfo", lambda s=s: aks.fetch_disclosures_cninfo(s, start, end))
+    job_alerts_announcements()
 
 
 def job_cn_news(syms: list[str] | None = None) -> None:
@@ -164,6 +179,7 @@ def job_us_filings(syms: list[str] | None = None) -> None:
     for s in us:
         if ciks.get(s):
             _docs(f"sec_filings:{s}", "sec", lambda s=s: sec.fetch_filings(s, ciks[s]))
+    job_alerts_announcements()
 
 
 # ---------- AI brief ----------
@@ -203,3 +219,66 @@ def job_fundamentals(syms: list[str] | None = None) -> None:
                 return ingest.upsert_fundamentals(db, recs)
 
         _record(f"fundamentals:{s}", source, run)
+
+
+# ---------- market indices ----------
+def job_index_daily(lookback_days: int = 10) -> None:
+    """Daily history for the overview indices (full history the first time, then the last few days)."""
+    for ix in market.INDICES:
+        def run(ix=ix):
+            with session_scope() as db:
+                last = ingest.last_bar_ts(db, ix.bar_symbol, "1d")
+            bars = aks.fetch_index_daily(ix.key, ix.region)
+            if last:
+                bars = [b for b in bars if b.ts >= last - timedelta(days=lookback_days)]
+            with session_scope() as db:
+                return ingest.upsert_bars(db, bars, "sina")
+
+        _record(f"index_daily:{ix.key}", "sina", run)
+
+
+def spot_bars_to_store(db, spots: list, day: date) -> list:
+    """Keep a spot-derived bar for today only if its previous close equals our stored close before today.
+
+    Sina spot rows carry no date, so on a holiday they repeat the last session; that check (and the
+    session-hours guard in job_index_spot) keeps a stale quote from being written as a bar for today.
+    """
+    keep = []
+    for bar, prev in spots:
+        stored = market.last_close_before(db, bar.symbol, day)
+        if prev and stored and abs(prev / stored - 1) < 1e-4:
+            keep.append(bar)
+    return keep
+
+
+def job_index_spot(now: datetime | None = None) -> None:
+    now = now or datetime.now()
+    today = datetime.combine(now.date(), datetime.min.time())
+    for region, open_ in (("CN", cn_trading_now(now)), ("HK", hk_trading_now(now))):
+        if not open_:
+            continue
+        keys = [ix.key for ix in market.INDICES if ix.region == region]
+
+        def run(region=region, keys=keys):
+            spots = aks.fetch_index_spot(region, keys, today)
+            with session_scope() as db:
+                return ingest.upsert_bars(db, spot_bars_to_store(db, spots, today.date()), "sina_spot")
+
+        _record(f"index_spot:{region}", "sina", run)
+
+
+# ---------- alerts ----------
+def job_alerts_price() -> None:
+    def run():
+        with session_scope() as db:
+            return alerts.evaluate_prices(db)
+
+    _record("alerts:price", "local", run)
+
+
+def job_alerts_announcements() -> None:
+    def run():
+        with session_scope() as db:
+            return alerts.evaluate_announcements(db)
+
+    _record("alerts:announcement", "local", run)

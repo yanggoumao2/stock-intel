@@ -1,6 +1,7 @@
 """Single fetch worker process (the only DB writer besides user actions). Times are Asia/Shanghai."""
 import logging
 import os
+from datetime import datetime
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
@@ -27,6 +28,10 @@ def build_scheduler() -> BlockingScheduler:
     # daily bars: after CN/HK close, and after US close (Beijing morning)
     s.add_job(tasks.job_daily_bars, "cron", day_of_week="mon-fri", hour=16, minute=30, id="daily_bars_cn_hk")
     s.add_job(tasks.job_daily_bars, "cron", day_of_week="tue-sat", hour=6, minute=0, id="daily_bars_us")
+    # indices: history hourly (also right at start, so the overview is filled after a restart or a close),
+    # and Sina spot every 2 minutes while the CN or HK session is open
+    s.add_job(tasks.job_index_daily, "interval", minutes=60, next_run_time=datetime.now(), id="index_daily")
+    s.add_job(tasks.job_index_spot, "cron", day_of_week="mon-fri", hour="9-16", minute="*/2", id="index_spot")
     s.add_job(tasks.job_flash, "interval", minutes=5, id="flash")
     s.add_job(tasks.job_cn_notices, "interval", minutes=30, id="cn_notices")
     s.add_job(tasks.job_cn_news, "interval", minutes=30, id="cn_news")

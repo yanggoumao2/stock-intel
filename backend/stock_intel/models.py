@@ -108,3 +108,35 @@ class Fundamental(Base):
     value: Mapped[float] = mapped_column(Float)
     unit: Mapped[str] = mapped_column(String(16), default="")
     source: Mapped[str] = mapped_column(String(32), default="")
+
+
+class AlertRule(Base):
+    """Per-user price / announcement alert. See alerts.py for when each kind fires."""
+
+    __tablename__ = "alert_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    threshold: Mapped[float | None] = mapped_column(Float)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(default=localnow)
+    last_triggered_at: Mapped[datetime | None]
+    # internal: trading date of the quote that last fired a price rule (once per trading day, also for US
+    # whose trading date lags Beijing time), and the newest document id already considered for announcements
+    last_trade_date: Mapped[str | None] = mapped_column(String(10))
+    last_doc_id: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alert_rules.id", ondelete="SET NULL"))
+    symbol: Mapped[str] = mapped_column(String(24), default="")
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(default=localnow)
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (Index("ix_notifications_user_read", "user_id", "read"),)

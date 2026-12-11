@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type Me } from "../api";
+import { BrandMark } from "../components/ui";
 
 export default function Login({ onDone }: { onDone: (m: Me) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -25,23 +26,32 @@ export default function Login({ onDone }: { onDone: (m: Me) => void }) {
   };
 
   return (
-    <div className="center">
-      <form className="card login" onSubmit={submit}>
-        <h1>股票情报</h1>
-        <p className="muted small">仅限受邀用户。</p>
+    <div className="login-wrap">
+      <form className="panel login" onSubmit={submit}>
+        <div className="brand">
+          <BrandMark />
+          <div>
+            <h1>股票情报</h1>
+            <div className="mono xs dim" style={{ letterSpacing: ".18em", marginTop: 4 }}>A 股 · 港股 · 美股 情报终端</div>
+          </div>
+        </div>
+        <div className="sub">{mode === "login" ? "仅限受邀用户登录。" : "使用邀请码注册新账号。"}</div>
         {mode === "register" && (
-          <label>邀请码<input value={invite} onChange={(e) => setInvite(e.target.value)} required /></label>
+          <label className="field">邀请码<input className="mono" value={invite} onChange={(e) => setInvite(e.target.value)} required autoComplete="off" /></label>
         )}
-        <label>用户名<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></label>
-        <label>密码
+        <label className="field">用户名<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required /></label>
+        <label className="field">密码
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={8} />
         </label>
-        {err && <div className="error">{err}</div>}
-        <button className="primary" disabled={busy}>{mode === "login" ? "登录" : "注册"}</button>
-        <button type="button" className="link" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); }}>
-          {mode === "login" ? "有邀请码？注册账号" : "已有账号？登录"}
-        </button>
+        {err && <div className="error small">{err}</div>}
+        <button className="primary" disabled={busy}>{busy ? "请稍候…" : mode === "login" ? "登录" : "注册并登录"}</button>
+        <div className="foot">
+          <span>INVITE ONLY</span>
+          <button type="button" className="link small" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); }}>
+            {mode === "login" ? "有邀请码？注册" : "已有账号？登录"}
+          </button>
+        </div>
       </form>
     </div>
   );
