@@ -12,6 +12,11 @@ class Base(DeclarativeBase):
     pass
 
 
+def localnow() -> datetime:
+    """Server local time (Asia/Shanghai on the workstation); used for timestamps people read."""
+    return datetime.now().replace(microsecond=0)
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 

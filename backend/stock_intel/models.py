@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .db import Base, utcnow
+from .db import Base, localnow, utcnow
 
 
 class User(Base):
@@ -72,7 +72,7 @@ class Document(Base):
     url: Mapped[str] = mapped_column(Text, default="")
     published_at: Mapped[datetime | None] = mapped_column(index=True)
     extra: Mapped[dict] = mapped_column(JSON, default=dict)
-    fetched_at: Mapped[datetime] = mapped_column(default=utcnow)
+    fetched_at: Mapped[datetime] = mapped_column(default=localnow)
     __table_args__ = (Index("ix_documents_kind_time", "kind", "published_at"),)
 
 
@@ -90,7 +90,7 @@ class FetchLog(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     job: Mapped[str] = mapped_column(String(64))
     source: Mapped[str] = mapped_column(String(32))
-    started_at: Mapped[datetime] = mapped_column(default=utcnow)
+    started_at: Mapped[datetime] = mapped_column(default=localnow)
     seconds: Mapped[float] = mapped_column(Float, default=0)
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     rows: Mapped[int] = mapped_column(Integer, default=0)

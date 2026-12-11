@@ -77,8 +77,16 @@ def job_backfill_missing() -> None:
     with session_scope() as db:
         have = set(db.scalars(select(Bar.symbol).where(Bar.freq == "1d").distinct()))
     missing = [s for s in watched() if s not in have]
-    if missing:
-        job_daily_bars(missing)
+    if not missing:
+        return
+    job_daily_bars(missing)
+    cn = [s for s in missing if symbols.parse(s).region == "CN"]
+    us = [s for s in missing if symbols.parse(s).region == "US"]
+    if cn:
+        job_cn_news(cn)
+        job_cn_research(cn)
+    if us:
+        job_us_filings(us)
 
 
 def cn_trading_now(now: datetime | None = None) -> bool:
@@ -119,13 +127,13 @@ def job_cn_notices(days: int = 2) -> None:
         _docs(f"cn_notices:{d}", "eastmoney", lambda d=d: aks.fetch_notices_em(d))
 
 
-def job_cn_news() -> None:
-    for s in watched("CN"):
+def job_cn_news(syms: list[str] | None = None) -> None:
+    for s in syms if syms is not None else watched("CN"):
         _docs(f"cn_news:{s}", "eastmoney", lambda s=s: aks.fetch_news_em(s))
 
 
-def job_cn_research() -> None:
-    for s in watched("CN"):
+def job_cn_research(syms: list[str] | None = None) -> None:
+    for s in syms if syms is not None else watched("CN"):
         _docs(f"cn_research:{s}", "eastmoney", lambda s=s: aks.fetch_research_em(s))
 
 
@@ -138,8 +146,8 @@ def job_lhb() -> None:
     _docs(f"lhb:{d}", "eastmoney", lambda: aks.fetch_lhb(d))
 
 
-def job_us_filings() -> None:
-    us = watched("US")
+def job_us_filings(syms: list[str] | None = None) -> None:
+    us = syms if syms is not None else watched("US")
     with session_scope() as db:
         ciks = dict(db.execute(select(Security.symbol, Security.cik).where(Security.symbol.in_(us))).all())
     for s in us:

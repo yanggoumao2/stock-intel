@@ -86,3 +86,26 @@ def test_sec_universe_and_filings(db):
     docs = sec.to_filings(sub, "AAPL.US", 320193)
     assert [d.extra["form"] for d in docs] == ["10-Q", "8-K"]  # insider form 4 skipped
     assert docs[0].url == "https://www.sec.gov/Archives/edgar/data/320193/000032019326000105/aapl-20260927.htm"
+
+
+def test_new_watch_backfills_bars_and_documents_once(db, monkeypatch):
+    from stock_intel.jobs import tasks
+    from stock_intel.models import FetchLog, User, WatchItem
+    from stock_intel.sources.base import BarRec, DocRec
+
+    calls = []
+    monkeypatch.setattr(aks, "fetch_daily_bars", lambda s, start="19900101": calls.append(("bars", s)) or
+                        [BarRec(s, "1d", datetime(2026, 12, 10), 1, 1, 1, 1)])
+    monkeypatch.setattr(aks, "fetch_news_em", lambda s: calls.append(("news", s)) or
+                        [DocRec(s, "news", "eastmoney", "n", "", datetime(2026, 12, 10))])
+    monkeypatch.setattr(aks, "fetch_research_em", lambda s: calls.append(("research", s)) or [])
+    db.add(User(id=1, username="u", password_hash="x"))
+    db.add(WatchItem(user_id=1, symbol="000547.SZ"))
+    db.commit()
+
+    tasks.job_backfill_missing()
+    assert calls == [("bars", "000547.SZ"), ("news", "000547.SZ"), ("research", "000547.SZ")]
+    tasks.job_backfill_missing()  # already has bars -> nothing fetched again
+    assert len(calls) == 3
+    t = db.query(FetchLog).first().started_at
+    assert abs((t - datetime.now()).total_seconds()) < 60  # log times are local, not UTC
