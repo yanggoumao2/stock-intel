@@ -20,6 +20,14 @@ _CN_PERIOD = {(3, 31): "一季报（1–3月累计）", (6, 30): "半年报（1�
 _CCY_WORD = {"": "元", "CNY": "元", "HKD": "港元", "USD": "美元"}
 
 
+def metric_label(metric: str, region: str) -> str:
+    """A-share revenue comes from Sina's 营业总收入 (sources/fundamentals.py CN_MAP); for banks, insurers and brokers
+    it differs from 营业收入, so the label says what was actually fetched."""
+    if metric == "revenue" and region == "CN":
+        return "营业总收入"
+    return METRIC_LABEL[metric]
+
+
 @dataclass
 class Row:
     metric: str
@@ -83,7 +91,56 @@ def summary_lines(db: Session, symbol: str, region: str) -> list[str]:
         end, block = latest_block(rows, span)
         if not block:
             continue
-        parts = [f"{METRIC_LABEL[r.metric].rstrip('%')} {fmt_value(r.metric, r.value, r.unit)}"
+        parts = [f"{metric_label(r.metric, region).rstrip('%')} {fmt_value(r.metric, r.value, r.unit)}"
                  f"{yoy_text(r.metric, r.value, r.prev, r.unit)}" for r in block]
         lines.append(f"{period_label(end, span, region)}：" + "；".join(parts))
     return lines
+
+
+# ---------------- plain-language sentences for the v3 brief ----------------
+PLAIN_METRICS = ("revenue", "net_profit", "op_cashflow")  # at most these; amounts only, the model never sees new math
+
+
+def _plain_one(r: Row, region: str = "") -> tuple[str, int | None] | None:
+    """(sentence, direction vs. last year: +1 / -1 / 0 / None) for one metric. Wording from texts.FIN_*."""
+    from . import texts
+
+    label = metric_label(r.metric, region)
+    cur = fmt_value(r.metric, r.value, r.unit)
+    if r.prev is None:
+        return texts.FIN_NO_PREV.format(label=label, cur=cur), None
+    prev = fmt_value(r.metric, r.prev, r.unit)
+    direction = (r.value > r.prev) - (r.value < r.prev)
+    if r.metric == "net_profit" and (r.value < 0 or r.prev <= 0):  # no growth rate around a loss
+        state = (texts.FIN_STILL_LOSS if r.value < 0 and r.prev < 0 else texts.FIN_TURN_LOSS if r.value < 0
+                 else texts.FIN_TURN_PROFIT if r.prev < 0 else "")
+        return texts.FIN_VS_PREV.format(label=label, cur=cur, prev=prev) + (f"（{state}）" if state else ""), direction
+    if r.metric == "op_cashflow" or r.prev <= 0:
+        return texts.FIN_VS_PREV.format(label=label, cur=cur, prev=prev), direction
+    pct = round((r.value / r.prev - 1) * 100, 1)
+    if pct == 0:  # would read "增长 0.0%"
+        return texts.FIN_FLAT.format(label=label, cur=cur), 0
+    word = texts.FIN_UP if pct > 0 else texts.FIN_DOWN
+    return texts.FIN_YOY.format(label=label, cur=cur, word=word, pct=f"{abs(pct):.1f}"), direction
+
+
+def plain_facts(db: Session, symbol: str, region: str) -> tuple[str | None, list[dict]]:
+    """(period label, [{text, term, metric, direction, value, prev}]) for the latest period: the "financials" block
+    of the structured brief. US uses the latest single quarter, A-shares and HK the cumulative YTD figures."""
+    rows = list(db.scalars(select(Fundamental).where(Fundamental.symbol == symbol)))
+    for span in (("Q", "FY") if region == "US" else ("YTD",)):
+        end, block = latest_block(rows, span)
+        if not block:
+            continue
+        out = []
+        for r in block:
+            if r.metric not in PLAIN_METRICS:
+                continue
+            one = _plain_one(r, region)
+            if one:
+                out.append({"text": one[0], "term": r.metric, "metric": r.metric, "label": metric_label(r.metric, region),
+                            "direction": one[1],
+                            "value": r.value, "prev": r.prev})
+        if out:
+            return period_label(end, span, region), out
+    return None, []

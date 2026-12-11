@@ -2,7 +2,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import market
+from . import market, texts
 from .db import localnow
 from .models import AlertRule, Document, Notification, Security
 
@@ -10,8 +10,6 @@ PRICE_KINDS = ("price_above", "price_below", "change_pct_above", "change_pct_bel
 KINDS = PRICE_KINDS + ("new_announcement",)
 DOC_KINDS = ("announcement", "filing")  # CN announcements, US SEC filings
 
-_LABEL = {"price_above": "价格突破", "price_below": "价格跌破", "change_pct_above": "涨幅达到",
-          "change_pct_below": "跌幅达到"}
 
 
 def validate(kind: str, threshold: float | None) -> str | None:
@@ -45,6 +43,26 @@ def _fmt(v: float) -> str:
     return f"{v:.4f}".rstrip("0").rstrip(".")
 
 
+def alert_title(r: AlertRule, q: dict, who: str) -> str:
+    th, chg = r.threshold, q["change_pct"]
+    if r.kind == "price_above":
+        return texts.ALERT_PRICE_ABOVE.format(who=who, last=_fmt(q["last"]), threshold=_fmt(th))
+    if r.kind == "price_below":
+        return texts.ALERT_PRICE_BELOW.format(who=who, last=_fmt(q["last"]), threshold=_fmt(th))
+    if r.kind == "change_pct_above":
+        return texts.ALERT_UP.format(who=who, chg=f"{chg:.2f}", threshold=_fmt(th))
+    if th > 0:  # legacy change_pct_below rule with a positive number (see texts.ALERT_LEGACY_BELOW)
+        move = f"涨了 {chg:.2f}%" if chg > 0 else (f"跌了 {abs(chg):.2f}%" if chg < 0 else "没涨没跌")
+        return texts.ALERT_LEGACY_BELOW.format(who=who, move=move, threshold=_fmt(th))
+    return texts.ALERT_DOWN.format(who=who, chg=f"{abs(chg):.2f}", threshold=_fmt(abs(th)))
+
+
+def alert_body(r: AlertRule, q: dict) -> str:
+    pct = f"{q['change_pct']:+.2f}%" if q["change_pct"] is not None else "涨跌幅未知"
+    body = texts.ALERT_BODY.format(last=_fmt(q["last"]), pct=pct, ts=q["ts"])
+    return body + (f"。备注：{r.note}" if r.note else "")
+
+
 def evaluate_prices(db: Session) -> int:
     """Fire enabled price rules whose condition holds on the latest quote. A rule fires at most once per
     trading date of the quote (last_trade_date), so re-running on unchanged data never repeats it."""
@@ -60,13 +78,8 @@ def evaluate_prices(db: Session) -> int:
         if not _hit(r.kind, r.threshold, q):
             continue
         who = f"{q['name']} {r.symbol}".strip()
-        pct = f"{q['change_pct']:+.2f}%" if q["change_pct"] is not None else "涨跌幅未知"
-        unit = "%" if r.kind.startswith("change_pct") else ""
-        body = f"最新价 {_fmt(q['last'])}（{pct}），行情时间 {q['ts']}"
-        if r.note:
-            body += f"。备注：{r.note}"
-        db.add(Notification(user_id=r.user_id, alert_id=r.id, symbol=r.symbol,
-                            title=f"{who} {_LABEL[r.kind]} {_fmt(r.threshold)}{unit}", body=body))
+        db.add(Notification(user_id=r.user_id, alert_id=r.id, symbol=r.symbol, title=alert_title(r, q, who),
+                            body=alert_body(r, q)))
         r.last_triggered_at = localnow()
         r.last_trade_date = q["date"]
         n += 1

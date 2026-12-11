@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import alerts, auth, brief, finsummary, market, symbols
+from .. import alerts, auth, brief, finsummary, market, symbols, texts
 from ..config import get_settings
 from ..db import db_ready, get_session, init_db
 from ..models import AlertRule, Bar, Document, FetchLog, Fundamental, Notification, Security, User, WatchItem
@@ -199,7 +199,7 @@ def fundamentals(raw: str, _: User = Depends(auth.current_user), db: Session = D
         for m in finsummary.ORDER:
             vals = [cell.get((m, p)) for p in periods]
             if any(vals):
-                table_rows.append({"metric": m, "label": finsummary.METRIC_LABEL[m],
+                table_rows.append({"metric": m, "label": finsummary.metric_label(m, region),
                                    "values": [finsummary.fmt_value(m, v.value, v.unit) if v else "" for v in vals]})
         tables.append({"span": span, "title": {"YTD": "累计口径（年初至报告期末）", "Q": "单季度", "FY": "全年",
                                                "I": "时点（资产负债表）"}[span],
@@ -235,10 +235,13 @@ def _regenerate_brief(sym: str, user: User, db: Session):
     gap = timedelta(minutes=get_settings().brief_min_interval_minutes)
     if last and last.published_at and datetime.now() - last.published_at < gap:
         raise HTTPException(429, f"该股票的简报 {get_settings().brief_min_interval_minutes} 分钟内只能生成一次")
+    # data is only fetched for watched symbols; a brief for anything else would say "no data" (AAPL, 2026-12-11)
+    if db.scalar(select(func.count()).select_from(WatchItem).where(WatchItem.symbol == sym)) == 0:
+        raise HTTPException(400, texts.NOT_WATCHED)
     try:
         doc = brief.make_brief(db, sym)
     except requests.RequestException as e:
-        raise HTTPException(503, f"本地大模型暂不可用：{type(e).__name__}") from e
+        raise HTTPException(503, texts.LLM_DOWN) from e  # make_brief falls back itself; kept as a guard
     if doc is None:
         raise HTTPException(400, "还没有这只股票的行情或资料，先加自选等待抓取")
     _brief_calls[user.id] = calls + [now]

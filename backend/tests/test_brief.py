@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from stock_intel import auth, brief, db as dbmod, ingest
+from stock_intel import auth, brief, db as dbmod, ingest, texts
 from stock_intel.api.main import app
 from stock_intel.models import Bar
 from stock_intel.sources.base import BarRec, DocRec
@@ -41,8 +41,8 @@ def test_prompt_lists_only_recent_docs_with_ids(db):
         DocRec("600519.SH", "news", "eastmoney", "很久以前的新闻", "u3", now - timedelta(days=200)),
         DocRec("000001.SZ", "news", "eastmoney", "别的股票", "u4", now),
     ])
-    stats, docs = brief.gather(db, "600519.SH")
-    prompt = brief.build_prompt("贵州茅台", "600519.SH", stats, docs)
+    inp = brief.collect(db, "600519.SH")
+    prompt = brief.build_prompt(inp, brief.fact_cards(inp), brief.select_events(inp), None, {})
     assert "[D1]" in prompt and "[D2]" in prompt and "[D3]" not in prompt
     assert "关于回购股份的公告" in prompt and "某证券" in prompt
     assert "很久以前" not in prompt and "别的股票" not in prompt
@@ -50,29 +50,41 @@ def test_prompt_lists_only_recent_docs_with_ids(db):
 
 def test_make_brief_keeps_inputs_for_checking(db, monkeypatch):
     ingest.upsert_bars(db, _bars(), "sina")
-    ingest.insert_documents(db, [DocRec("600519.SH", "announcement", "eastmoney", "公告A", "u1", datetime.now())])
+    ingest.insert_documents(db, [DocRec("600519.SH", "announcement", "eastmoney", "关于回购股份方案的公告", "u1",
+                                        datetime.now())])
     seen = {}
-    monkeypatch.setattr(brief, "call_llm", lambda p: seen.setdefault("prompt", p) and "走势平稳 [行情]；有公告 [D1]")
+    out = '{"headline": "公司公布了回购方案", "headline_refs": ["D1"], "event_notes": [{"ref": "D1", "note": "公司打算回购自己的股票"}]}'
+    monkeypatch.setattr(brief, "call_llm", lambda p, schema=None: seen.setdefault("prompt", p) and out)
     doc = brief.make_brief(db, "600519.SH")
-    assert doc.kind == "brief" and "[D1]" in doc.extra["content"]
-    assert doc.extra["refs"][0]["title"] == "公告A" and doc.extra["stats"]["close"] == 169.0
+    st = doc.extra["structured"]
+    assert doc.kind == "brief" and st["headline"] == "公司公布了回购方案" and st["headline_source"] == "llm"
+    assert st["events"][0]["tag"] == "good" and st["events"][0]["note"] == "公司打算回购自己的股票"
+    assert "公司公布了回购方案" in doc.extra["content"] and "[D1]" in doc.extra["content"]  # old frontend view
+    assert doc.extra["refs"][0]["url"] == "u1" and doc.extra["stats"]["close"] == 169.0
+    assert doc.extra["validation"]["first_pass"] and doc.extra["validation"]["tier1_covered"]
+    assert "chg_20d_pct" not in seen["prompt"]  # the model sees Chinese sentences, not raw keys
     assert brief.make_brief(db, "AAPL.US") is None  # nothing known -> no LLM call, no brief
 
 
-def test_brief_endpoint_is_throttled(tmp_path, monkeypatch):
+def test_brief_endpoint_is_throttled_and_needs_a_watch(tmp_path, monkeypatch):
     monkeypatch.setenv("STOCK_INTEL_DATA_DIR", str(tmp_path))
     from stock_intel.config import get_settings
     get_settings.cache_clear()
     dbmod.init_db(f"sqlite:///{tmp_path / 't.db'}")
-    monkeypatch.setattr(brief, "call_llm", lambda p: "ok [行情]")
+    monkeypatch.setattr(brief, "call_llm", lambda p, schema=None: '{"headline": "走势平稳", "headline_refs": ["行情"]}')
     with dbmod.session_scope() as s:
         ingest.upsert_bars(s, _bars(), "sina")
         code = auth.create_invite(s, None)
     with TestClient(app) as c:
         c.post("/api/auth/register", json={"invite_code": code, "username": "user1", "password": "pw123456"})
+        r = c.post("/api/securities/600519/brief")
+        assert r.status_code == 400 and "还没加自选" in r.json()["detail"]  # not watched by anyone (AAPL case)
+        assert c.put("/api/watchlist/600519").status_code == 200
         assert c.post("/api/securities/600519/brief").status_code == 200
         assert c.post("/api/securities/600519/brief").status_code == 429
-        assert c.get("/api/securities/600519/documents?kind=brief").json()[0]["extra"]["content"] == "ok [行情]"
+        assert texts.LLM_DOWN == "本地模型暂时不可用，请稍后再试"
+        got = c.get("/api/securities/600519/documents?kind=brief").json()[0]["extra"]
+        assert got["structured"]["headline"] == "走势平稳" and got["content"].startswith("走势平稳")
     get_settings.cache_clear()
 
 

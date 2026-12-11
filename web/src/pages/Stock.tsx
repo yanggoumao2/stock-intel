@@ -7,7 +7,8 @@ import KLine, { type Overlay, type SubInd } from "../components/KLine";
 import Brief from "../components/Brief";
 import Financials from "../components/Financials";
 import LhbTable from "../components/LhbTable";
-import AlertForm from "../components/AlertForm";
+import AlertForm, { type AlertPreset } from "../components/AlertForm";
+import { Term } from "../components/Term";
 
 const FREQS = [
   { f: "5m", label: "5分", cn: true },
@@ -70,11 +71,16 @@ function StockLhb({ symbol }: { symbol: string }) {
   return <Async data={rows} empty="近期没有上榜记录">{(r) => <div style={{ margin: "0 calc(-1 * var(--s3))" }}><LhbTable rows={r} withDate /></div>}</Async>;
 }
 
-function BriefTab({ symbol }: { symbol: string }) {
+function BriefTab({ symbol, onAlert, onOpenFin }: { symbol: string; onAlert: (p: AlertPreset) => void; onOpenFin: () => void }) {
   const [docs, setDocs] = useState<Doc[] | null>(null);
-  const reload = () => api.docs(symbol, "brief").then(setDocs).catch(() => setDocs([]));
+  const reload = () => {
+    // dev only: ?fixture=brief | brief-stale | brief-legacy shows sample data in the v3 format (stripped from production builds)
+    const fx = import.meta.env.DEV ? new URLSearchParams(location.search).get("fixture") : null;
+    if (fx?.startsWith("brief")) return import("../dev/briefFixture").then((m) => setDocs(m.briefFixture(fx)));
+    return api.docs(symbol, "brief").then(setDocs).catch(() => setDocs([]));
+  };
   useEffect(() => { setDocs(null); reload(); }, [symbol]); // eslint-disable-line react-hooks/exhaustive-deps
-  return docs === null ? <Loading /> : <Brief symbol={symbol} docs={docs} reload={reload} />;
+  return docs === null ? <Loading /> : <Brief symbol={symbol} docs={docs} reload={reload} onAlert={onAlert} onOpenFin={onOpenFin} />;
 }
 
 export default function Stock() {
@@ -88,6 +94,8 @@ export default function Stock() {
   const [sub, setSub] = useState<SubInd>(() => load("si.sub", "VOL"));
   const [tab, setTab] = useState("brief");
   const [alerting, setAlerting] = useState(false);
+  const [preset, setPreset] = useState<AlertPreset | null>(null);
+  const [moreInd, setMoreInd] = useState(() => load("si.moreInd", false));
   const [toast, say] = useToast();
 
   useEffect(() => {
@@ -109,6 +117,7 @@ export default function Stock() {
 
   useEffect(() => save("si.overlays", overlays), [overlays]);
   useEffect(() => save("si.sub", sub), [sub]);
+  useEffect(() => save("si.moreInd", moreInd), [moreInd]);
 
   if (err) return <Panel><div className="empty error">{err}</div></Panel>;
   if (!info) return <Loading />;
@@ -153,15 +162,15 @@ export default function Stock() {
               <div><span>高</span><span className="up">{fmtPrice(wq?.high ?? q.high)}</span></div>
               <div><span>低</span><span className="down">{fmtPrice(wq?.low ?? q.low)}</span></div>
               <div><span>日期</span><span>{(wq?.date ?? q.date)?.slice(5)}</span></div>
-              <div><span>量</span><span>{fmtNum(wq?.volume ?? q.volume, 0)}</span></div>
-              <div><span>额</span><span>{fmtNum(wq?.amount ?? q.amount)}</span></div>
+              <div><span>成交量</span><span>{fmtNum(wq?.volume ?? q.volume, 0)}</span></div>
+              <div><span><Term k="amount">成交额</Term></span><span>{fmtNum(wq?.amount ?? q.amount)}</span></div>
             </div>
           )}
           <div className="acts">
             <button className={watched ? "watching" : "primary"} onClick={toggleWatch}>
               <Icon name="star" size={14} />{watched ? "已自选" : "加自选"}
             </button>
-            <button onClick={() => setAlerting(true)}><Icon name="bell" size={14} />设提醒</button>
+            <button onClick={() => { setPreset(null); setAlerting(true); }}><Icon name="bell" size={14} />设提醒</button>
           </div>
         </div>
       </section>
@@ -173,32 +182,42 @@ export default function Stock() {
               <button key={f.f} className={freq === f.f ? "on" : ""} onClick={() => setFreq(f.f)}>{f.label}</button>
             ))}
           </div>
-          <span className="lbl hide-m">主图</span>
-          <div className="seg">
-            {OVERLAYS.map((o) => (
-              <button key={o} className={overlays.includes(o) ? "on" : ""}
-                onClick={() => setOverlays(overlays.includes(o) ? overlays.filter((x) => x !== o) : [...overlays, o])}>{o}</button>
-            ))}
-          </div>
-          <span className="lbl hide-m">副图</span>
-          <div className="seg">
-            {SUBS.map((s) => <button key={s} className={sub === s ? "on" : ""} onClick={() => setSub(s)}>{s}</button>)}
-          </div>
+          {moreInd ? (
+            <>
+              <span className="lbl hide-m">主图</span>
+              <div className="seg">
+                {OVERLAYS.map((o) => (
+                  <button key={o} className={overlays.includes(o) ? "on" : ""}
+                    onClick={() => setOverlays(overlays.includes(o) ? overlays.filter((x) => x !== o) : [...overlays, o])}>{o}</button>
+                ))}
+              </div>
+              <span className="lbl hide-m">副图</span>
+              <div className="seg">
+                {SUBS.map((s) => <button key={s} className={sub === s ? "on" : ""} onClick={() => setSub(s)}>{s}</button>)}
+              </div>
+              <button className="link small" onClick={() => { setMoreInd(false); setOverlays(["MA"]); setSub("VOL"); }}>恢复简洁</button>
+            </>
+          ) : (
+            <>
+              <span className="muted small">图上：<Term k="ma">均线</Term> · <Term k="vol">成交量柱</Term></span>
+              <button className="link small" onClick={() => setMoreInd(true)}>更多指标</button>
+            </>
+          )}
         </div>
         {bars === undefined ? <div className="kline"><div className="empty" style={{ display: "grid" }}><Loading /></div></div> :
-          bars && bars.bars.length > 0 ? <KLine data={bars} overlays={overlays} sub={sub} /> :
+          bars && bars.bars.length > 0 ? <KLine data={bars} overlays={moreInd ? overlays : ["MA"]} sub={moreInd ? sub : "VOL"} /> :
           <div className="kline"><div className="empty" style={{ display: "grid" }}>暂无行情数据</div></div>}
         <div className="chart-note">
-          {freq === "5m" ? "5 分钟线，交易时段每 5 分钟刷新" : "前复权；周 / 月 K 由日 K 聚合"}，数据来自新浪财经。指标在浏览器端计算。
+          {freq === "5m" ? "5 分钟线，交易时段每 5 分钟刷新" : <><Term k="fq">前复权</Term>；周 / 月 K 由日 K 聚合</>}，数据来自新浪财经。<Term k="kline">怎么看 K 线</Term>
         </div>
       </section>
 
-      <section className="panel">
+      <section className="panel info-panel">
         <div className="tabs">
           {tabs.map((t) => <button key={t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)}>{t.label}</button>)}
         </div>
         <div className="panel-b">
-          {tab === "brief" && <BriefTab symbol={canon} />}
+          {tab === "brief" && <BriefTab symbol={canon} onAlert={(p) => { setPreset(p); setAlerting(true); }} onOpenFin={() => setTab("fin")} />}
           {tab === "fin" && <Financials symbol={canon} />}
           {tab === "docs" && <Docs symbol={canon} market={info.market} watched={watched} />}
           {tab === "lhb" && <StockLhb symbol={canon} />}
@@ -206,7 +225,7 @@ export default function Stock() {
       </section>
 
       {alerting && (
-        <AlertForm symbol={canon} name={info.name} last={last} onClose={() => setAlerting(false)}
+        <AlertForm symbol={canon} name={info.name} last={last} preset={preset} onClose={() => setAlerting(false)}
           onSaved={() => { setAlerting(false); say("提醒已保存，可在“提醒”页管理"); }} />
       )}
       {toast}

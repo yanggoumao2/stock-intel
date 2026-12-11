@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
-from .. import alerts, brief, ingest, market, symbols
+from .. import alerts, brief, facts, ingest, market, symbols
 from ..db import session_scope
 from ..models import Bar, FetchLog, Security, WatchItem
 from ..sources import akshare_src as aks
@@ -72,6 +72,35 @@ def job_daily_bars(syms: list[str] | None = None, lookback_days: int = 10) -> No
 
         _record(f"daily_bars:{s}", "sina", run)
     job_alerts_price()
+
+
+def behind_symbols(region: str, now: datetime | None = None) -> list[str]:
+    """Watched symbols of `region` whose latest daily bar is older than the session that should exist by now
+    (weekday calendar; on a holiday this only costs one harmless re-fetch)."""
+    now = now or datetime.now()
+    want = facts.expected_by_weekday(region, now)
+    out = []
+    with session_scope() as db:
+        for s in watched(region):
+            last = ingest.last_bar_ts(db, s, "1d")
+            if last is not None and last.date() < want:
+                out.append(s)
+    return out
+
+
+def job_catch_up_bars(region: str, now: datetime | None = None) -> None:
+    """Re-fetch daily bars that the regular run missed (e.g. 2026-12-11 16:30: uplink down, no retry), and
+    regenerate the brief of a symbol whose bars advanced, so tonight's brief is not left on stale data."""
+    behind = behind_symbols(region, now)
+    if not behind:
+        return
+    with session_scope() as db:
+        before = {s: ingest.last_bar_ts(db, s, "1d") for s in behind}
+    job_daily_bars(behind)
+    with session_scope() as db:
+        advanced = [s for s in behind if (ingest.last_bar_ts(db, s, "1d") or before[s]) > before[s]]
+    for s in advanced:
+        _brief_one(s)
 
 
 def job_backfill_missing() -> None:
@@ -183,18 +212,22 @@ def job_us_filings(syms: list[str] | None = None) -> None:
 
 
 # ---------- AI brief ----------
+def _brief_one(s: str) -> None:
+    def run():
+        with session_scope() as db:
+            doc = brief.make_brief(db, s)
+            if doc is None:
+                return 0
+            db.add(doc)
+            db.commit()
+            return 1
+
+    _record(f"brief:{s}", "llm", run)
+
+
 def job_briefs(region: str | None = None) -> None:
     for s in watched(region):
-        def run(s=s):
-            with session_scope() as db:
-                doc = brief.make_brief(db, s)
-                if doc is None:
-                    return 0
-                db.add(doc)
-                db.commit()
-                return 1
-
-        _record(f"brief:{s}", "llm", run)
+        _brief_one(s)
 
 
 # ---------- financial statements ----------

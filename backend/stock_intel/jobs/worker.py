@@ -28,6 +28,12 @@ def build_scheduler() -> BlockingScheduler:
     # daily bars: after CN/HK close, and after US close (Beijing morning)
     s.add_job(tasks.job_daily_bars, "cron", day_of_week="mon-fri", hour=16, minute=30, id="daily_bars_cn_hk")
     s.add_job(tasks.job_daily_bars, "cron", day_of_week="tue-sat", hour=6, minute=0, id="daily_bars_us")
+    # catch-up: re-fetch bars the regular run missed (uplink down, source hiccup); briefs of caught-up symbols
+    # are regenerated. Each check is a no-op when every watched symbol is current.
+    for region, days, hours in (("CN", "mon-fri", "17,19,22"), ("HK", "mon-fri", "17,19,22"),
+                                ("US", "tue-sat", "8,10,12")):
+        s.add_job(tasks.job_catch_up_bars, "cron", day_of_week=days, hour=hours, minute=30, args=[region],
+                  id=f"catch_up_bars_{region.lower()}")
     # indices: history hourly (also right at start, so the overview is filled after a restart or a close),
     # and Sina spot every 2 minutes while the CN or HK session is open
     s.add_job(tasks.job_index_daily, "interval", minutes=60, next_run_time=datetime.now(), id="index_daily")

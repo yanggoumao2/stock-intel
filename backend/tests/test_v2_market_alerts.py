@@ -239,7 +239,7 @@ def test_price_alert_fires_once_per_trading_day(client):
 
     ns = client.get("/api/notifications").json()
     assert len(ns) == 2 and all(n["alert_id"] == rid and not n["read"] for n in ns)
-    assert "价格突破 112" in ns[0]["title"] and "120" in ns[0]["body"]
+    assert "到了你设的 112 或以上" in ns[0]["title"] and "120" in ns[0]["body"]
     assert client.get("/api/alerts").json()[-1]["last_triggered_at"] is not None
 
 
@@ -322,7 +322,7 @@ def test_worker_jobs_evaluate_alerts_after_fetching(client, monkeypatch):
                                                                      "新公告", "", datetime.now())])
     tasks.job_cn_notices(days=1)
     titles = [n["title"] for n in client.get("/api/notifications").json()]
-    assert len(titles) == 2 and any("新公告" in t for t in titles) and any("价格突破" in t for t in titles)
+    assert len(titles) == 2 and any("新公告" in t for t in titles) and any("或以上" in t for t in titles)
 
 
 

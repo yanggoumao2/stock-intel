@@ -38,7 +38,7 @@ def test_cn_summary_yoy_and_loss_handling(db):
     ingest.upsert_fundamentals(db, fin.to_cn(_cn_df(), "000547.SZ"))
     (line,) = finsummary.summary_lines(db, "000547.SZ", "CN")
     assert line.startswith("2026年三季报（1–9月累计）")
-    assert "营业收入 14.41亿元（同比 +20.1%）" in line
+    assert "营业总收入 14.41亿元（同比 +20.1%）" in line  # A-share figure is 营业总收入
     assert "归母净利润 -3.33亿元（上年同期 -1.00亿元，不计算同比）" in line  # no growth rate against a loss
     assert "毛利率 13.48%" in line and "同比" not in line.split("毛利率")[1].split("；")[0]
 
@@ -80,9 +80,9 @@ def test_us_frames_split_quarter_year_and_instant(db):
 def test_brief_prompt_includes_financials(db, monkeypatch):
     ingest.upsert_fundamentals(db, fin.to_cn(_cn_df(), "000547.SZ"))
     seen = {}
-    monkeypatch.setattr(brief, "call_llm", lambda p: seen.setdefault("p", p) and "ok [财务]")
+    monkeypatch.setattr(brief, "call_llm", lambda p, schema=None: seen.setdefault("p", p) and '{"headline": "财务数据已更新", "headline_refs": ["财务"]}')
     doc = brief.make_brief(db, "000547.SZ")  # no bars and no documents, financials alone are enough
-    assert "【财务摘要】" in seen["p"] and "营业收入 14.41亿元" in seen["p"]
+    assert "【财务摘要】" in seen["p"] and "营业总收入 14.41亿元" in seen["p"]
     assert doc.extra["financials"][0].startswith("2026年三季报")
 
 

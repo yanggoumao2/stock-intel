@@ -2,16 +2,20 @@ import { useState } from "react";
 import { ALERT_KINDS, api, type AlertKind, type AlertRule } from "../api";
 import { Modal } from "./ui";
 import Search from "./Search";
+import { conditionText, toStored } from "../lib/alertInput";
 
-/** Create an alert. `symbol` fixes the stock (stock page); without it the user picks one. */
-export default function AlertForm({ symbol, name, last, onClose, onSaved }: {
-  symbol?: string; name?: string; last?: number | null; onClose: () => void; onSaved: (a: AlertRule) => void;
+export type AlertPreset = { kind: AlertKind; threshold: number; label?: string };
+
+/** Create an alert. `symbol` fixes the stock (stock page); without it the user picks one.
+ * `preset` (from the brief's "关键价位") only fills the form; nothing is saved until the user presses 保存. */
+export default function AlertForm({ symbol, name, last, preset, onClose, onSaved }: {
+  symbol?: string; name?: string; last?: number | null; preset?: AlertPreset | null; onClose: () => void; onSaved: (a: AlertRule) => void;
 }) {
   const [sym, setSym] = useState(symbol ?? "");
   const [symName, setSymName] = useState(name ?? "");
-  const [kind, setKind] = useState<AlertKind>("price_above");
-  const [threshold, setThreshold] = useState(last != null ? String(last) : "");
-  const [note, setNote] = useState("");
+  const [kind, setKind] = useState<AlertKind>(preset?.kind ?? "price_above");
+  const [threshold, setThreshold] = useState(preset ? String(preset.threshold) : last != null ? String(last) : "");
+  const [note, setNote] = useState(preset?.label ? `${preset.label} ${preset.threshold}` : "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const meta = ALERT_KINDS.find((k) => k.kind === kind)!;
@@ -21,10 +25,11 @@ export default function AlertForm({ symbol, name, last, onClose, onSaved }: {
     const t = Number(threshold);
     if (!sym) return setErr("请选择股票");
     if (needsValue && (threshold.trim() === "" || !Number.isFinite(t))) return setErr("请输入数值");
+    if (needsValue && t <= 0) return setErr(kind.startsWith("change") ? "请填正数，例如 5 表示 5%" : "价格要大于 0");
     setBusy(true); setErr("");
-    api.createAlert({ symbol: sym, kind, threshold: needsValue ? t : null, enabled: true, note })
+    api.createAlert({ symbol: sym, kind, threshold: needsValue ? toStored(kind, t) : null, enabled: true, note })
       .then(onSaved)
-      .catch((e) => setErr(e.status === 404 ? "提醒功能后端尚未就绪" : e.message))
+      .catch((e) => setErr(e.status === 404 ? "提醒暂时保存不了，请稍后再试。" : e.message))
       .finally(() => setBusy(false));
   };
 
@@ -53,9 +58,10 @@ export default function AlertForm({ symbol, name, last, onClose, onSaved }: {
       {needsValue && (
         <label className="field">{meta.label}{meta.unit ? `（${meta.unit}）` : ""}
           <input className="mono" inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)}
-            placeholder={kind.startsWith("change") ? "如 5 或 -5" : "价格"} />
+            placeholder={kind.startsWith("change") ? "填正数，如 5" : "价格"} />
         </label>
       )}
+      {needsValue && Number(threshold) > 0 && <div className="small">将在 <b>{conditionText(kind, toStored(kind, Number(threshold)))}</b> 时提醒你。</div>}
       {!needsValue && <div className="small muted">规则创建后出现的每条新公告都会通知一次。</div>}
       <label className="field">备注（可选）<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="xs dim">价格类提醒同一交易日只触发一次；在行情更新后检查（A 股盘中约每 5 分钟）。</div>

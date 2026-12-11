@@ -1,3 +1,5 @@
+import { conditionText } from "./lib/alertInput";
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -97,17 +99,15 @@ export const api = {
 };
 
 export const ALERT_KINDS: { kind: AlertKind; label: string; unit: string }[] = [
-  { kind: "price_above", label: "价格高于", unit: "" },
-  { kind: "price_below", label: "价格低于", unit: "" },
-  { kind: "change_pct_above", label: "涨幅高于", unit: "%" },
-  { kind: "change_pct_below", label: "跌幅低于", unit: "%" },
+  { kind: "price_above", label: "价格涨到", unit: "" },
+  { kind: "price_below", label: "价格跌到", unit: "" },
+  { kind: "change_pct_above", label: "当天涨幅超过", unit: "%" },
+  { kind: "change_pct_below", label: "当天跌幅超过", unit: "%" },
   { kind: "new_announcement", label: "有新公告", unit: "" },
 ];
 
 export function alertText(a: { kind: AlertKind; threshold: number | null }): string {
-  const k = ALERT_KINDS.find((x) => x.kind === a.kind);
-  if (!k) return a.kind;
-  return a.threshold == null ? k.label : `${k.label} ${a.threshold}${k.unit}`;
+  return conditionText(a.kind, a.threshold);
 }
 
 export function fmtPct(n: number | null | undefined, digits = 2): string {
