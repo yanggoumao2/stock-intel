@@ -3,7 +3,7 @@ import hashlib
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 from datetime import timedelta
 
 from argon2 import PasswordHasher
@@ -38,26 +38,29 @@ def check_password(user: User, pw: str) -> bool:
 # Public exposure: cap failed logins per username (the tunnel hides client IPs, so key on the account).
 LOGIN_MAX_FAILURES = 8
 LOGIN_WINDOW_S = 15 * 60
-_failures: dict[str, deque] = defaultdict(deque)
+_failures: dict[str, deque] = {}
 _fail_lock = threading.Lock()
 
 
-def _recent(name: str, now: float) -> deque:
-    q = _failures[name.lower()]
-    while q and now - q[0] > LOGIN_WINDOW_S:
-        q.popleft()
-    return q
+def _prune(now: float) -> None:
+    for k in [k for k, q in _failures.items() if not q or now - q[-1] > LOGIN_WINDOW_S]:
+        del _failures[k]
 
 
-def login_locked(name: str) -> bool:
-    with _fail_lock:
-        return len(_recent(name, time.monotonic())) >= LOGIN_MAX_FAILURES
-
-
-def note_login_failure(name: str) -> None:
+def login_locked(key: str) -> bool:
     with _fail_lock:
         now = time.monotonic()
-        _recent(name, now).append(now)
+        q = _failures.get(key.lower())
+        return bool(q) and sum(now - t <= LOGIN_WINDOW_S for t in q) >= LOGIN_MAX_FAILURES
+
+
+def note_login_failure(key: str) -> None:
+    with _fail_lock:
+        now = time.monotonic()
+        if len(_failures) > 10_000:
+            _prune(now)
+        q = _failures.setdefault(key.lower(), deque(maxlen=LOGIN_MAX_FAILURES))
+        q.append(now)
 
 
 def clear_login_failures(name: str) -> None:

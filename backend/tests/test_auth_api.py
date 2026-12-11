@@ -80,12 +80,67 @@ def test_watchlist_is_per_user(client):
 def test_login_locks_after_repeated_failures(client):
     from stock_intel import auth as a
     a._failures.clear()
+    client = TestClient(app, client=("127.0.0.1", 50000))  # as seen behind the tunnel
     client.post("/api/auth/register", json={"invite_code": _invite(), "username": "erin", "password": "pw123456"})
     client.post("/api/auth/logout")
+    attacker = {"cf-connecting-ip": "203.0.113.9"}
     for _ in range(a.LOGIN_MAX_FAILURES):
-        assert client.post("/api/auth/login", json={"username": "erin", "password": "bad"}).status_code == 401
-    # locked: even the right password is refused, case variants too; other accounts are unaffected
-    assert client.post("/api/auth/login", json={"username": "erin", "password": "pw123456"}).status_code == 429
-    assert client.post("/api/auth/login", json={"username": "ERIN", "password": "pw123456"}).status_code == 429
-    assert client.post("/api/auth/login", json={"username": "other", "password": "x"}).status_code == 401
+        r = client.post("/api/auth/login", json={"username": "erin", "password": "bad"}, headers=attacker)
+        assert r.status_code == 401
+    # the attacker is locked out, even with the right password and case variants...
+    assert client.post("/api/auth/login", json={"username": "ERIN", "password": "pw123456"},
+                       headers=attacker).status_code == 429
+    # ...but the real owner from another address can still log in (no lockout of the admin by strangers)
+    assert client.post("/api/auth/login", json={"username": "erin", "password": "pw123456"},
+                       headers={"cf-connecting-ip": "198.51.100.1"}).status_code == 200
     a._failures.clear()
+
+
+def test_login_lookups_do_not_grow_memory_and_input_is_bounded(client):
+    from stock_intel import auth as a
+    a._failures.clear()
+    for i in range(20):
+        client.post("/api/auth/login", json={"username": f"nobody{i}", "password": "x"})
+    assert len(a._failures) == 20 and all(len(q) == 1 for q in a._failures.values())
+    a.login_locked("never-seen")
+    assert len(a._failures) == 20  # a lookup creates nothing
+    assert client.post("/api/auth/login", json={"username": "x" * 5000, "password": "x"}).status_code == 422
+    a._failures.clear()
+
+
+def test_api_docs_not_public(client):
+    assert client.get("/api/openapi.json").status_code == 404
+    assert "swagger" not in client.get("/api/docs").text.lower()
+
+
+def test_watchlist_rejects_unknown_symbols_and_is_capped(client, monkeypatch):
+    from stock_intel.api import main
+    from stock_intel.models import Security
+    client.post("/api/auth/register", json={"invite_code": _invite(), "username": "gina", "password": "pw123456"})
+    assert client.put("/api/watchlist/QWERTY123").status_code == 400  # not a ticker shape at all
+    with dbmod.session_scope() as s:
+        s.add(Security(symbol="AAPL.US", market="US", name="Apple"))
+        s.commit()
+    assert client.put("/api/watchlist/AAPL").status_code == 200
+    assert client.put("/api/watchlist/ZZZZ").status_code == 404  # US list loaded, ZZZZ not in it
+    monkeypatch.setattr(main, "MAX_WATCH", 2)
+    assert client.put("/api/watchlist/600519").status_code == 200  # A-share list empty in this test: allowed
+    assert client.put("/api/watchlist/000001").status_code == 400  # over the cap
+
+
+def test_manual_brief_is_single_flight_and_capped_per_user(client, monkeypatch):
+    from stock_intel.api import main
+    client.post("/api/auth/register", json={"invite_code": _invite(), "username": "hank", "password": "pw123456"})
+    main._BRIEF_LOCK.acquire()
+    try:
+        assert client.post("/api/securities/600519/brief").status_code == 429  # GPU busy
+    finally:
+        main._BRIEF_LOCK.release()
+    main._brief_calls.clear()
+    with dbmod.session_scope() as s:
+        uid = s.query(User).filter_by(username="hank").one().id
+    import time as _t
+    main._brief_calls[uid] = [_t.monotonic()] * main.BRIEFS_PER_USER_HOUR
+    r = client.post("/api/securities/600519/brief")
+    assert r.status_code == 429 and "每小时" in r.json()["detail"]
+    main._brief_calls.clear()

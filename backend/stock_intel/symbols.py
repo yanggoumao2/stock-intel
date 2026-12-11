@@ -59,7 +59,7 @@ def parse(raw: str) -> Symbol:
     if m:
         return Symbol(m.group(1).zfill(5), "HK")
 
-    m = re.fullmatch(r"(?:\d{3}\.)?([A-Z][A-Z0-9]*(?:[.\-][A-Z])?)(?:\.US)?", s)
+    m = re.fullmatch(r"(?:\d{3}\.)?([A-Z]{1,5}(?:[.\-][A-Z])?)(?:\.US)?", s)
     if m:
         return Symbol(m.group(1).replace("-", "."), "US")
 

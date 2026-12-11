@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, fmtNum, fmtPrice, fmtTime, type Bars, type Doc, type LhbRow, type SecurityInfo } from "../api";
+import { api, fmtNum, fmtPrice, fmtTime, safeUrl, type Bars, type Doc, type LhbRow, type SecurityInfo } from "../api";
 import { isCN, useApp } from "../store";
 import { Async, Icon, Loading, MarketTag, Panel, Pct, useToast } from "../components/ui";
 import KLine, { type Overlay, type SubInd } from "../components/KLine";
@@ -51,7 +51,7 @@ function Docs({ symbol, market, watched }: { symbol: string; market: string; wat
               <li key={i}>
                 <span className="t">{fmtTime(d.published_at)}</span>
                 <span>
-                  {d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.title}</a> : d.title}
+                  {safeUrl(d.url) ? <a href={safeUrl(d.url)} target="_blank" rel="noreferrer">{d.title}</a> : d.title}
                   {d.kind === "research" && <span className="meta">{String(d.extra.org ?? "")} · {String(d.extra.rating ?? "")}</span>}
                   {d.kind === "news" && d.extra.origin ? <span className="meta">{String(d.extra.origin)}</span> : null}
                 </span>

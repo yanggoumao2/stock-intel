@@ -137,3 +137,8 @@ export function fmtNum(n: number | null | undefined, digits = 2): string {
   if (a >= 1e4) return (n / 1e4).toFixed(2) + "万";
   return n.toFixed(digits);
 }
+
+/** External links come from scraped data: only allow http(s), never javascript: or data:. */
+export function safeUrl(u?: string | null): string | undefined {
+  return u && /^https?:\/\//i.test(u.trim()) ? u.trim() : undefined;
+}

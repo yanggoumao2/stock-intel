@@ -1,3 +1,5 @@
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -6,7 +8,7 @@ import requests
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -22,19 +24,28 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="stock-intel", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=_lifespan)
+app = FastAPI(title="stock-intel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 
 
 # ---------- auth ----------
 class RegisterIn(BaseModel):
-    invite_code: str
-    username: str
-    password: str
+    invite_code: str = Field(max_length=64)
+    username: str = Field(max_length=32)
+    password: str = Field(max_length=256)
 
 
 class LoginIn(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
+def _client_ip(request: Request) -> str:
+    """Real client IP. Behind the tunnel every request comes from 127.0.0.1, so trust the
+    tunnel's header only then; a direct remote caller cannot spoof it."""
+    host = request.client.host if request.client else ""
+    if host in ("127.0.0.1", "::1"):
+        return request.headers.get("cf-connecting-ip", host).strip()[:64]
+    return host
 
 
 def _set_cookie(resp: Response, token: str) -> None:
@@ -51,15 +62,16 @@ def register(body: RegisterIn, resp: Response, db: Session = Depends(get_session
 
 
 @app.post("/api/auth/login")
-def login(body: LoginIn, resp: Response, db: Session = Depends(get_session)):
+def login(body: LoginIn, request: Request, resp: Response, db: Session = Depends(get_session)):
     name = body.username.strip()
-    if auth.login_locked(name):
+    key = f"{_client_ip(request)}|{name}"
+    if auth.login_locked(key):
         raise HTTPException(429, "登录失败次数过多，请 15 分钟后再试")
     user = db.scalar(select(User).where(User.username == name))
     if not user or not auth.check_password(user, body.password):
-        auth.note_login_failure(name)
+        auth.note_login_failure(key)
         raise HTTPException(401, "用户名或密码错误")
-    auth.clear_login_failures(name)
+    auth.clear_login_failures(key)
     _set_cookie(resp, auth.open_session(db, user))
     return {"username": user.username}
 
@@ -197,9 +209,27 @@ def fundamentals(raw: str, _: User = Depends(auth.current_user), db: Session = D
 
 
 @app.post("/api/securities/{raw}/brief")
-def regenerate_brief(raw: str, _: User = Depends(auth.current_user), db: Session = Depends(get_session)):
-    """Generate a fresh AI brief now (throttled per symbol; runs on the local GPU)."""
+def regenerate_brief(raw: str, user: User = Depends(auth.current_user), db: Session = Depends(get_session)):
+    """Generate a fresh AI brief now (throttled per symbol and per user; one at a time on the local GPU)."""
     sym = _canonical(raw)
+    if not _BRIEF_LOCK.acquire(blocking=False):
+        raise HTTPException(429, "正在为其他请求生成简报，请稍后再试")
+    try:
+        return _regenerate_brief(sym, user, db)
+    finally:
+        _BRIEF_LOCK.release()
+
+
+_BRIEF_LOCK = threading.Lock()
+BRIEFS_PER_USER_HOUR = 5
+_brief_calls: dict[int, list[float]] = {}
+
+
+def _regenerate_brief(sym: str, user: User, db: Session):
+    now = time.monotonic()
+    calls = [t for t in _brief_calls.get(user.id, []) if now - t < 3600]
+    if len(calls) >= BRIEFS_PER_USER_HOUR and not user.is_admin:
+        raise HTTPException(429, f"每人每小时最多手动生成 {BRIEFS_PER_USER_HOUR} 次简报")
     last = db.scalar(select(Document).where(Document.symbol == sym, Document.kind == "brief")
                      .order_by(Document.published_at.desc()).limit(1))
     gap = timedelta(minutes=get_settings().brief_min_interval_minutes)
@@ -211,6 +241,7 @@ def regenerate_brief(raw: str, _: User = Depends(auth.current_user), db: Session
         raise HTTPException(503, f"本地大模型暂不可用：{type(e).__name__}") from e
     if doc is None:
         raise HTTPException(400, "还没有这只股票的行情或资料，先加自选等待抓取")
+    _brief_calls[user.id] = calls + [now]
     db.add(doc)
     db.commit()
     return {"title": doc.title, "published_at": doc.published_at, "extra": doc.extra}
@@ -224,10 +255,20 @@ def watchlist(user: User = Depends(auth.current_user), db: Session = Depends(get
     return [{"symbol": s, "name": n or ""} for s, n in rows]
 
 
+MAX_WATCH = 100
+
+
 @app.put("/api/watchlist/{raw}")
 def watch_add(raw: str, user: User = Depends(auth.current_user), db: Session = Depends(get_session)):
     sym = _canonical(raw)
     if not db.get(WatchItem, (user.id, sym)):
+        n = db.scalar(select(func.count()).select_from(WatchItem).where(WatchItem.user_id == user.id))
+        if n >= MAX_WATCH:
+            raise HTTPException(400, f"自选最多 {MAX_WATCH} 只")
+        market = symbols.parse(sym).market
+        if (db.get(Security, sym) is None
+                and db.scalar(select(Security.symbol).where(Security.market == market).limit(1))):
+            raise HTTPException(404, "证券列表里没有这个代码")
         db.add(WatchItem(user_id=user.id, symbol=sym))
         db.commit()
     return {"symbol": sym}

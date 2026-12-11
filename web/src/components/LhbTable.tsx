@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { fmtNum, fmtPrice, type LhbRow } from "../api";
+import { fmtNum, fmtPrice, safeUrl, type LhbRow } from "../api";
 import { Pct } from "./ui";
 
 const signed = (n: number | null | undefined) => (n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : "");
@@ -39,7 +39,7 @@ export default function LhbTable({ rows, withDate }: { rows: LhbRow[]; withDate?
                 <td className="r">{fmtNum(r.sell)}</td>
                 <td className="r">{fmtNum(r.turnover_amount)}</td>
                 <td className="small muted" style={{ minWidth: 200 }}>
-                  {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.reason || "详情"}</a> : r.reason || "—"}
+                  {safeUrl(r.url) ? <a href={safeUrl(r.url)} target="_blank" rel="noreferrer">{r.reason || "详情"}</a> : r.reason || "—"}
                 </td>
               </tr>
             ))}

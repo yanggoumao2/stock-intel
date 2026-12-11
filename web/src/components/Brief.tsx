@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, fmtTime, type Doc } from "../api";
+import { api, fmtTime, safeUrl, type Doc } from "../api";
 
 type Ref = { id: string; kind: string; title: string; url: string; date: string | null };
 
@@ -16,7 +16,7 @@ function withCitations(text: string, refs: Ref[]) {
     }
     if (!r) return <span key={i}>{part}</span>;
     return r.url ? (
-      <a key={i} className="cite" href={r.url} target="_blank" rel="noreferrer" title={`${r.date ?? ""} ${r.title}`}>{part}</a>
+      <a key={i} className="cite" href={safeUrl(r.url)} target="_blank" rel="noreferrer" title={`${r.date ?? ""} ${r.title}`}>{part}</a>
     ) : (
       <span key={i} className="cite" title={`${r.date ?? ""} ${r.title}`}>{part}</span>
     );
@@ -53,7 +53,7 @@ export default function Brief({ symbol, docs, reload }: { symbol: string; docs: 
               <ol className="refs small">
                 {refs.map((r) => (
                   <li key={r.id}>
-                    [{r.id}] {r.date} {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : r.title}
+                    [{r.id}] {r.date} {safeUrl(r.url) ? <a href={safeUrl(r.url)} target="_blank" rel="noreferrer">{r.title}</a> : r.title}
                   </li>
                 ))}
               </ol>
