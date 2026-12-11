@@ -52,9 +52,14 @@ def register(body: RegisterIn, resp: Response, db: Session = Depends(get_session
 
 @app.post("/api/auth/login")
 def login(body: LoginIn, resp: Response, db: Session = Depends(get_session)):
-    user = db.scalar(select(User).where(User.username == body.username.strip()))
+    name = body.username.strip()
+    if auth.login_locked(name):
+        raise HTTPException(429, "登录失败次数过多，请 15 分钟后再试")
+    user = db.scalar(select(User).where(User.username == name))
     if not user or not auth.check_password(user, body.password):
+        auth.note_login_failure(name)
         raise HTTPException(401, "用户名或密码错误")
+    auth.clear_login_failures(name)
     _set_cookie(resp, auth.open_session(db, user))
     return {"username": user.username}
 

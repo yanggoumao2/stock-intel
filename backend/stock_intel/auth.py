@@ -1,6 +1,9 @@
 """Invite-only accounts with server-side sessions (HttpOnly cookie)."""
 import hashlib
 import secrets
+import threading
+import time
+from collections import defaultdict, deque
 from datetime import timedelta
 
 from argon2 import PasswordHasher
@@ -30,6 +33,36 @@ def check_password(user: User, pw: str) -> bool:
         return _ph.verify(user.password_hash, pw)
     except VerificationError:
         return False
+
+
+# Public exposure: cap failed logins per username (the tunnel hides client IPs, so key on the account).
+LOGIN_MAX_FAILURES = 8
+LOGIN_WINDOW_S = 15 * 60
+_failures: dict[str, deque] = defaultdict(deque)
+_fail_lock = threading.Lock()
+
+
+def _recent(name: str, now: float) -> deque:
+    q = _failures[name.lower()]
+    while q and now - q[0] > LOGIN_WINDOW_S:
+        q.popleft()
+    return q
+
+
+def login_locked(name: str) -> bool:
+    with _fail_lock:
+        return len(_recent(name, time.monotonic())) >= LOGIN_MAX_FAILURES
+
+
+def note_login_failure(name: str) -> None:
+    with _fail_lock:
+        now = time.monotonic()
+        _recent(name, now).append(now)
+
+
+def clear_login_failures(name: str) -> None:
+    with _fail_lock:
+        _failures.pop(name.lower(), None)
 
 
 def create_invite(db: Session, created_by: int | None, note: str = "") -> str:

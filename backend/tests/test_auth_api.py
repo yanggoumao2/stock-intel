@@ -75,3 +75,17 @@ def test_watchlist_is_per_user(client):
             assert client.put("/api/watchlist/sh600519").json()["symbol"] == "600519.SH"
             assert [w["symbol"] for w in client.get("/api/watchlist").json()] == ["600519.SH"]
     assert client.get("/api/watchlist").json() == []
+
+
+def test_login_locks_after_repeated_failures(client):
+    from stock_intel import auth as a
+    a._failures.clear()
+    client.post("/api/auth/register", json={"invite_code": _invite(), "username": "erin", "password": "pw123456"})
+    client.post("/api/auth/logout")
+    for _ in range(a.LOGIN_MAX_FAILURES):
+        assert client.post("/api/auth/login", json={"username": "erin", "password": "bad"}).status_code == 401
+    # locked: even the right password is refused, case variants too; other accounts are unaffected
+    assert client.post("/api/auth/login", json={"username": "erin", "password": "pw123456"}).status_code == 429
+    assert client.post("/api/auth/login", json={"username": "ERIN", "password": "pw123456"}).status_code == 429
+    assert client.post("/api/auth/login", json={"username": "other", "password": "x"}).status_code == 401
+    a._failures.clear()
