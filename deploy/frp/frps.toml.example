@@ -1,0 +1,9 @@
+# === On the cloud server (VPS) ===  frp v0.72.0
+# Only the frp control port is public. The site port is bound to localhost and reached through Caddy (HTTPS).
+bindPort = 7000
+proxyBindAddr = "127.0.0.1"
+auth.method = "token"
+auth.token = "CHANGE_ME_LONG_RANDOM"      # same value in frpc.toml; never commit the real one
+transport.tls.force = true
+log.to = "/var/log/frps.log"
+log.maxDays = 7

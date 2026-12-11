@@ -1,0 +1,88 @@
+from datetime import datetime
+
+import pandas as pd
+import pytest
+
+from stock_intel import db as dbmod, ingest
+from stock_intel.models import Bar, Document, Security
+from stock_intel.sources import akshare_src as aks, sec
+from stock_intel.symbols import parse
+
+
+@pytest.fixture
+def db(tmp_path):
+    dbmod.init_db(f"sqlite:///{tmp_path / 't.db'}")
+    with dbmod.session_scope() as s:
+        yield s
+
+
+def test_sina_code_mapping():
+    assert aks.sina_code(parse("600519")) == "sh600519"
+    assert aks.sina_code(parse("000001.SZ")) == "sz000001"
+    assert aks.sina_code(parse("BRK.B")) == "BRKB"
+
+
+def test_bars_from_real_sina_rows_and_upsert_is_idempotent(db):
+    df = pd.DataFrame([  # shapes copied from the 2026-12-10 probe
+        {"date": "2026-12-09", "open": "1510", "high": "1530", "low": "1500", "close": "1520", "volume": "1", "amount": "2"},
+        {"date": "2026-12-10", "open": "1520.0", "high": "1533.0", "low": "1510.8", "close": "1525.52",
+         "volume": "2897585.0", "amount": "4424914467.0"},
+        {"date": "2026-12-11", "open": "nan", "high": "1", "low": "1", "close": "1", "volume": "1", "amount": "1"},
+    ])
+    bars = aks.to_bars(df, "600519.SH")
+    assert [b.ts for b in bars] == [datetime(2026, 12, 9), datetime(2026, 12, 10)]  # NaN row dropped
+    ingest.upsert_bars(db, bars, "sina")
+    bars[1].close = 1526.0  # intraday bar revised later in the day
+    ingest.upsert_bars(db, bars, "sina")
+    rows = db.query(Bar).order_by(Bar.ts).all()
+    assert len(rows) == 2 and rows[1].close == 1526.0
+
+
+def test_us_daily_has_datetime_strings_and_no_amount():
+    df = pd.DataFrame([{"date": "2026-12-10 00:00:00", "open": "348.2", "high": "351.78", "low": "340.87",
+                        "close": "341.43", "volume": "40289195.0"}])
+    (b,) = aks.to_bars(df, "AAPL.US")
+    assert b.ts == datetime(2026, 12, 10) and b.amount is None
+
+
+def test_flash_news_without_symbol_is_not_duplicated(db):
+    df = pd.DataFrame([{"标题": "", "内容": "财联社12月11日电，截至目前，南向资金净买入额达60亿港元。",
+                        "发布日期": "2026-12-11", "发布时间": "13:54:15"}])
+    recs = aks.to_cls_flash(df)
+    assert recs[0].symbol is None and recs[0].title.startswith("财联社")
+    assert ingest.insert_documents(db, recs) == 1
+    assert ingest.insert_documents(db, aks.to_cls_flash(df)) == 0
+    assert db.query(Document).count() == 1
+
+
+def test_notices_map_codes_to_canonical_symbols(db):
+    df = pd.DataFrame([
+        {"代码": "603280", "名称": "南方路机", "公告标题": "关于召开业绩说明会的公告", "公告类型": "其他",
+         "公告日期": "2026-12-09", "网址": "https://data.eastmoney.com/notices/detail/603280/x.html"},
+        {"代码": "920309", "名称": "菊乐股份", "公告标题": "t", "公告类型": "其他", "公告日期": "2026-12-09", "网址": ""},
+    ])
+    recs = aks.to_notices_em(df)
+    assert [r.symbol for r in recs] == ["603280.SH", "920309.BJ"]
+
+
+def test_cn_universe_from_spot_codes():
+    df = pd.DataFrame([{"代码": "sz302132", "名称": "中航成飞"}, {"代码": "bj920309", "名称": "菊乐股份"},
+                       {"代码": "sh600519", "名称": "贵州茅台"}])
+    assert [s.symbol for s in aks.to_cn_securities(df)] == ["302132.SZ", "920309.BJ", "600519.SH"]
+
+
+def test_sec_universe_and_filings(db):
+    tickers = {"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
+               "1": {"cik_str": 1067983, "ticker": "BRK-B", "title": "BERKSHIRE HATHAWAY INC"}}
+    secs, ciks = sec.to_securities(tickers)
+    assert ciks == {"AAPL.US": 320193, "BRK.B.US": 1067983}
+    ingest.upsert_securities(db, secs, ciks)
+    assert db.get(Security, "AAPL.US").cik == 320193
+
+    sub = {"filings": {"recent": {
+        "form": ["4", "10-Q", "8-K"], "accessionNumber": ["a", "0000320193-26-000105", "0000320193-26-000100"],
+        "primaryDocument": ["x.xml", "aapl-20260927.htm", "ex.htm"], "filingDate": ["2026-12-10", "2026-10-31", "2026-10-30"],
+        "reportDate": ["", "2026-09-27", ""], "primaryDocDescription": ["", "10-Q", ""]}}}
+    docs = sec.to_filings(sub, "AAPL.US", 320193)
+    assert [d.extra["form"] for d in docs] == ["10-Q", "8-K"]  # insider form 4 skipped
+    assert docs[0].url == "https://www.sec.gov/Archives/edgar/data/320193/000032019326000105/aapl-20260927.htm"

@@ -1,0 +1,16 @@
+# === On the HP workstation ===  frp v0.72.0
+# The workstation has no direct internet; frpc dials the VPS through the Windows HTTP proxy tunnel.
+serverAddr = "VPS_PUBLIC_IP"
+serverPort = 7000
+auth.method = "token"
+auth.token = "CHANGE_ME_LONG_RANDOM"
+transport.tls.enable = true
+transport.proxyURL = "http://127.0.0.1:17897"
+loginFailExit = false
+
+[[proxies]]
+name = "stock-intel-web"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8600
+remotePort = 8600        # bound to 127.0.0.1 on the VPS (proxyBindAddr), not public
