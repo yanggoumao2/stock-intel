@@ -11,7 +11,7 @@ type LocalNotifications = {
   checkPermissions: () => Promise<{ display: string }>;
   requestPermissions: () => Promise<{ display: string }>;
   schedule: (o: { notifications: unknown[] }) => Promise<unknown>;
-  addListener: (ev: string, cb: (e: { notification: { extra?: { path?: string } } }) => void) => Promise<Listener>;
+  addListener: (ev: string, cb: (e: { notification: { extra?: { path?: string } } }) => void) => Promise<Listener> | Listener;
 };
 type ServerConfig = { reset: () => Promise<void>; get: () => Promise<{ url: string }> };
 type Plugins = { LocalNotifications?: LocalNotifications; ServerConfig?: ServerConfig };
@@ -42,15 +42,25 @@ export function useNativeNotifications(unread: number) {
     const ln = plugins().LocalNotifications;
     if (!ln) return;
     let sub: Listener | undefined;
-    ln.addListener("localNotificationActionPerformed", (e) => nav(e.notification.extra?.path || "/alerts"))
-      .then((l) => { sub = l; });
-    return () => sub?.remove();
+    let gone = false;
+    // The plugin injected by the app shell returns the handle directly, while @capacitor/core
+    // returns a Promise: accept both, and never let a notification problem break the page.
+    try {
+      Promise.resolve(ln.addListener("localNotificationActionPerformed",
+                                     (e) => nav(e.notification.extra?.path || "/alerts")))
+        .then((l) => { if (gone) l?.remove?.(); else sub = l; })
+        .catch(() => undefined);
+    } catch {
+      return;
+    }
+    return () => { gone = true; try { sub?.remove?.(); } catch { /* ignore */ } };
   }, [nav]);
 
   useEffect(() => {
     const ln = plugins().LocalNotifications;
     if (!ln || unread <= 0) return;
-    ready.current ??= ln.checkPermissions()
+    ready.current ??= Promise.resolve()
+      .then(() => ln.checkPermissions())
       .then((p) => (p.display === "granted" ? p : ln.requestPermissions()))
       .then((p) => p.display === "granted")
       .catch(() => false);
