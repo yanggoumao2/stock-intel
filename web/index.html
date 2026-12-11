@@ -18,7 +18,34 @@
     <style>html,body{background:#06080c}</style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot" style="color:#8b98a9;font:14px/1.6 system-ui,sans-serif;padding:40vh 24px 0;text-align:center">股票情报 加载中…</div></div>
+    <script>
+      // Plain ES5 on purpose: it must still run where the app bundle cannot, and show why the screen is empty.
+      (function () {
+        var shown = false;
+        function blank() {  // only report while the screen is actually empty
+          var r = document.getElementById('root');
+          return !r || !r.firstChild || !!document.getElementById('boot');
+        }
+        function show(msg) {
+          if (shown || !blank()) return; shown = true;
+          var d = document.createElement('div');
+          d.setAttribute('style', 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#3b0d0d;color:#fecaca;' +
+            'font:12px/1.5 monospace;padding:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto');
+          d.textContent = '页面出错（请截图发给管理员）\n' + msg + '\n\n' + navigator.userAgent;
+          (document.body || document.documentElement).appendChild(d);
+        }
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target.tagName === 'IMG') return;
+          show((e.message || '资源加载失败') + (e.filename ? '\n' + e.filename + ':' + e.lineno : '') +
+               (e.target && e.target.src ? '\n' + e.target.src : ''));
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason; show('Promise: ' + (r && (r.stack || r.message) || r));
+        });
+        setTimeout(function () { if (document.getElementById('boot')) show('20 秒仍未加载完成（网络太慢或浏览器内核不兼容）'); }, 20000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
