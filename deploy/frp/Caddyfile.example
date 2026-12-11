@@ -1,6 +1,0 @@
-# === On the VPS ===  Caddy v2 obtains and renews the HTTPS certificate automatically.
-# Point the domain's A record at the VPS first; open ports 80, 443 and 7000 in the VPS firewall/security group.
-stock.example.com {
-    encode gzip
-    reverse_proxy 127.0.0.1:8600
-}

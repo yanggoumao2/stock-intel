@@ -31,8 +31,11 @@ case "${1:-status}" in
       HTTPS_PROXY=$STOCK_INTEL_HTTP_PROXY NO_PROXY=127.0.0.1,localhost \
       start_one llm ${STOCK_INTEL_OLLAMA:-/home/yxy/data/tools/ollama-0.40.21/bin/ollama} serve
     start_one web "$PY" -m stock_intel.cli serve --host 127.0.0.1 --port 8600
-    start_one worker "$PY" -m stock_intel.cli worker ;;
-  stop) stop_one web; stop_one worker; stop_one llm ;;
-  status) for n in web worker llm; do alive $n && echo "$n running (pid $(cat "$P/run/$n.pid"))" || echo "$n stopped"; done ;;
+    start_one worker "$PY" -m stock_intel.cli worker
+    # public access through the cloud server, only once deploy/frp has written frpc.toml (dials out via the Windows proxy)
+    [ -f "$P/frpc.toml" ] && start_one frpc ${STOCK_INTEL_FRPC:-/home/yxy/data/tools/frp/frp_0.72.0_linux_amd64/frpc} -c "$P/frpc.toml"
+    true ;;
+  stop) stop_one web; stop_one worker; stop_one llm; stop_one frpc ;;
+  status) for n in web worker llm frpc; do alive $n && echo "$n running (pid $(cat "$P/run/$n.pid"))" || echo "$n stopped"; done ;;
   *) echo "usage: $0 start|stop|status|ensure"; exit 2 ;;
 esac
