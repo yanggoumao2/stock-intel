@@ -103,9 +103,53 @@ def test_new_watch_backfills_bars_and_documents_once(db, monkeypatch):
     db.add(WatchItem(user_id=1, symbol="000547.SZ"))
     db.commit()
 
+    monkeypatch.setattr(aks, "fetch_disclosures_cninfo", lambda s, a, b: calls.append(("cninfo", s)) or [])
     tasks.job_backfill_missing()
-    assert calls == [("bars", "000547.SZ"), ("news", "000547.SZ"), ("research", "000547.SZ")]
+    assert calls == [("bars", "000547.SZ"), ("news", "000547.SZ"), ("research", "000547.SZ"), ("cninfo", "000547.SZ")]
     tasks.job_backfill_missing()  # already has bars -> nothing fetched again
-    assert len(calls) == 3
+    assert len(calls) == 4
     t = db.query(FetchLog).first().started_at
     assert abs((t - datetime.now()).total_seconds()) < 60  # log times are local, not UTC
+
+
+def test_same_announcement_from_eastmoney_and_cninfo_stored_once(db):
+    em = aks.to_notices_em(pd.DataFrame([{"代码": "600519", "名称": "贵州茅台",
+        "公告标题": "贵州茅台:贵州茅台关于召开2026年第三季度业绩说明会的公告", "公告类型": "其他",
+        "公告日期": "2026-11-03", "网址": "https://data.eastmoney.com/x"}]))
+    cn = aks.to_disclosures_cninfo(pd.DataFrame([{"代码": "600519", "简称": "贵州茅台",
+        "公告标题": "贵州茅台关于召开2026年第三季度业绩说明会的公告", "公告时间": "2026-11-03 15:40:00",
+        "公告链接": "http://www.cninfo.com.cn/x"}]))
+    assert ingest.insert_documents(db, em) == 1
+    assert ingest.insert_documents(db, cn) == 0
+    other = aks.to_disclosures_cninfo(pd.DataFrame([{"代码": "600519", "简称": "贵州茅台",
+        "公告标题": "贵州茅台关于回购股份的公告", "公告时间": "2026-11-03", "公告链接": ""}]))
+    assert ingest.insert_documents(db, other) == 1
+
+
+def test_rekey_documents_merges_old_cross_source_duplicates(tmp_path, monkeypatch, capsys):
+    import sys
+    from stock_intel import cli
+    from stock_intel.config import get_settings
+    from stock_intel.models import Document
+
+    monkeypatch.setenv("STOCK_INTEL_DATA_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    dbmod.init_db()
+    with dbmod.session_scope() as s:  # rows written under the old rule (source-specific keys)
+        s.add_all([
+            Document(dedup_key="old1", symbol="600519.SH", kind="announcement", source="eastmoney",
+                     title="贵州茅台:关于回购的公告", url="a", published_at=datetime(2026, 11, 3), extra={}),
+            Document(dedup_key="old2", symbol="600519.SH", kind="announcement", source="cninfo",
+                     title="关于回购的公告", url="b", published_at=datetime(2026, 11, 3, 15, 40), extra={}),
+            Document(dedup_key="old3", symbol=None, kind="flash", source="cls", title="快讯", url="",
+                     published_at=datetime(2026, 12, 11, 9), extra={}),
+        ])
+        s.commit()
+    monkeypatch.setattr(sys, "argv", ["stock-intel", "rekey-documents"])
+    cli.main()
+    assert "removed 1 duplicates" in capsys.readouterr().out
+    with dbmod.session_scope() as s:
+        rows = s.query(Document).order_by(Document.id).all()
+        assert [r.source for r in rows] == ["eastmoney", "cls"]  # earliest copy kept
+        assert not any(r.dedup_key.startswith(("old", "tmp:")) for r in rows)
+    get_settings.cache_clear()

@@ -101,6 +101,26 @@ def fetch_hk_universe() -> list[SecRec]:
 
 
 # ---------------- documents ----------------
+def to_disclosures_cninfo(df: pd.DataFrame) -> list[DocRec]:
+    """CNINFO per-stock announcement history: 代码, 简称, 公告标题, 公告时间, 公告链接."""
+    out = []
+    for r in df.to_dict("records"):
+        try:
+            sym = str(symbols.parse(str(r["代码"])))
+        except ValueError:
+            continue
+        out.append(DocRec(sym, "announcement", "cninfo", str(r["公告标题"]), str(r.get("公告链接") or ""),
+                          _ts(r.get("公告时间"))))
+    return out
+
+
+def fetch_disclosures_cninfo(symbol: str, start: str, end: str) -> list[DocRec]:
+    sym = symbols.parse(symbol)
+    LIMITER.wait("cninfo")
+    df = _ak().stock_zh_a_disclosure_report_cninfo(symbol=sym.code, market="沪深京", start_date=start, end_date=end)
+    return [] if df is None or df.empty else to_disclosures_cninfo(df)
+
+
 def to_notices_em(df: pd.DataFrame) -> list[DocRec]:
     out = []
     for r in df.to_dict("records"):

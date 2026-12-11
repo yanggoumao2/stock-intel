@@ -19,9 +19,15 @@ KIND_LABEL = {"announcement": "公告", "filing": "SEC文件", "news": "新闻",
 
 SYSTEM = (
     "你是严谨的证券研究助理。只依据用户给出的行情统计和资料条目写简报，不得使用任何其他知识或臆测；"
-    "资料里没有的信息就写“资料未涉及”。每条判断后用方括号标注依据的条目编号，例如 [D2]，行情统计记为 [行情]。"
+    "每条判断后用方括号标注依据的条目编号，例如 [D2]，行情统计记为 [行情]；方括号里只能写条目编号或“行情”。"
+    "不要逐条列举资料没有涉及的事项；某部分资料不足时，用一句“现有资料不足以判断”带过。"
+    "不要凭常识推断公司所属行业、概念或业务；某条资料没有点名该公司时，只能作为市场背景，不能当作公司的事。"
     "不要给出买卖建议或目标价。用简体中文，总长度不超过 400 字。"
 )
+
+# look-back per kind: research reports and announcements stay relevant longer than news
+WINDOW_DAYS = {"announcement": 90, "filing": 120, "news": 30, "research": 180, "lhb": 30}
+GENERIC_NEWS_MAX = 2  # news items that never name the company (market round-ups) are capped
 
 
 def price_stats(bars: list[Bar]) -> dict | None:
@@ -44,14 +50,26 @@ def price_stats(bars: list[Bar]) -> dict | None:
     }
 
 
-def gather(db: Session, symbol: str, days: int = 30, per_kind: int = 8) -> tuple[dict | None, list[Document]]:
+def _mentions(d: Document, name: str, code: str) -> bool:
+    # title only: Eastmoney round-ups list dozens of stock codes in their body text
+    return bool(name and name in d.title) or code in d.title
+
+
+def gather(db: Session, symbol: str, per_kind: int = 8) -> tuple[dict | None, list[Document]]:
     bars = list(db.scalars(select(Bar).where(Bar.symbol == symbol, Bar.freq == "1d").order_by(Bar.ts.desc()).limit(130)))[::-1]
-    since = datetime.now() - timedelta(days=days)
+    sec = db.get(Security, symbol)
+    name, code = (sec.name if sec else ""), symbol.split(".")[0]
     docs: list[Document] = []
     for kind in KINDS:
-        docs += list(db.scalars(select(Document).where(Document.symbol == symbol, Document.kind == kind,
-                                                        Document.published_at >= since)
-                                .order_by(Document.published_at.desc()).limit(per_kind)))
+        since = datetime.now() - timedelta(days=WINDOW_DAYS[kind])
+        rows = list(db.scalars(select(Document).where(Document.symbol == symbol, Document.kind == kind,
+                                                      Document.published_at >= since)
+                               .order_by(Document.published_at.desc()).limit(per_kind * 3)))
+        if kind == "news":  # company-specific news first; market round-ups only as a little background
+            specific = [d for d in rows if _mentions(d, name, code)]
+            generic = [d for d in rows if not _mentions(d, name, code)][:GENERIC_NEWS_MAX]
+            rows = sorted(specific[:per_kind] + generic, key=lambda d: d.published_at or datetime.min, reverse=True)
+        docs += rows[:per_kind]
     return price_stats(bars), docs
 
 
@@ -61,7 +79,7 @@ def build_prompt(name: str, symbol: str, stats: dict | None, docs: list[Document
         lines.append("; ".join(f"{k}={v}" for k, v in stats.items() if v is not None))
     else:
         lines.append("无行情数据")
-    lines += ["", f"【资料条目】（近 30 天，共 {len(docs)} 条）"]
+    lines += ["", f"【资料条目】（公告近 90 天、研报近 180 天、新闻近 30 天，共 {len(docs)} 条）"]
     for i, d in enumerate(docs, 1):
         when = d.published_at.date().isoformat() if d.published_at else "日期未知"
         extra = ""
@@ -70,7 +88,8 @@ def build_prompt(name: str, symbol: str, stats: dict | None, docs: list[Document
         elif d.kind == "news" and d.extra.get("snippet"):
             extra = f"：{str(d.extra['snippet'])[:120]}"
         lines.append(f"[D{i}] {when} {KIND_LABEL.get(d.kind, d.kind)} {d.title}{extra}")
-    lines += ["", "请按以下结构输出：1) 走势概况 2) 近期重要事项 3) 值得关注的风险或待确认点。"]
+    lines += ["", "请按以下结构输出：1) 走势概况 2) 近期重要事项（按重要性，不必逐条罗列例行公告）"
+              "3) 值得关注的风险或待确认点（只写资料中出现的）。"]
     return "\n".join(lines)
 
 

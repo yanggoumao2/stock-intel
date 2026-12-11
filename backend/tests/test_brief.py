@@ -74,3 +74,24 @@ def test_brief_endpoint_is_throttled(tmp_path, monkeypatch):
         assert c.post("/api/securities/600519/brief").status_code == 429
         assert c.get("/api/securities/600519/documents?kind=brief").json()[0]["extra"]["content"] == "ok [行情]"
     get_settings.cache_clear()
+
+
+def test_company_news_preferred_over_market_roundups(db):
+    from stock_intel.models import Security
+    db.add(Security(symbol="000547.SZ", market="SZ", name="航天发展"))
+    db.commit()
+    now = datetime.now()
+    roundups = [DocRec("000547.SZ", "news", "eastmoney", f"93股股东户数连降{i}", f"r{i}", now - timedelta(hours=i))
+                for i in range(6)]
+    own = [DocRec("000547.SZ", "news", "eastmoney", "航天发展中标某项目", "o1", now - timedelta(days=3)),
+           DocRec("000547.SZ", "news", "eastmoney", "000547午后拉升", "o2", now - timedelta(days=4)),
+           DocRec("000547.SZ", "news", "eastmoney", "板块异动", "o3", now - timedelta(days=5),
+                  {"snippet": "603198 迎驾贡酒 000547 航天发展 ..."})]  # round-up: code only in the body
+    old_research = DocRec("000547.SZ", "research", "eastmoney", "深度报告", "p1", now - timedelta(days=120))
+    ingest.insert_documents(db, roundups + own + [old_research])
+    _, docs = brief.gather(db, "000547.SZ")
+    news = [d.title for d in docs if d.kind == "news"]
+    assert "航天发展中标某项目" in news and "000547午后拉升" in news  # name or code in the title
+    generic = [t for t in news if t.startswith("93股") or t == "板块异动"]
+    assert len(generic) == brief.GENERIC_NEWS_MAX
+    assert any(d.kind == "research" for d in docs)  # 120-day-old report is inside the 180-day window

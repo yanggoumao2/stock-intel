@@ -1,5 +1,6 @@
 """Write normalised records into the database (idempotent upserts)."""
 import hashlib
+import re
 from collections.abc import Iterable
 
 from sqlalchemy import func, select
@@ -50,8 +51,21 @@ def upsert_bars(db: Session, recs: Iterable[BarRec], source: str) -> int:
     return len(rows)
 
 
+_PREFIX = re.compile(r"^[^:：]{1,12}[:：]")
+
+
+def _norm_title(t: str) -> str:
+    """Eastmoney prefixes announcement titles with "公司名:"; CNINFO does not. Strip it and all whitespace."""
+    return re.sub(r"\s+", "", _PREFIX.sub("", t.strip(), count=1))
+
+
 def dedup_key(d: DocRec) -> str:
-    raw = "|".join([d.source, d.symbol or "", d.kind, d.title.strip(), d.published_at.isoformat() if d.published_at else ""])
+    when = d.published_at.isoformat() if d.published_at else ""
+    if d.kind == "announcement":  # same filing arrives from Eastmoney and CNINFO: ignore the source
+        when = d.published_at.date().isoformat() if d.published_at else ""
+        raw = "|".join(["announcement", d.symbol or "", _norm_title(d.title), when])
+    else:
+        raw = "|".join([d.source, d.symbol or "", d.kind, d.title.strip(), when])
     return hashlib.sha256(raw.encode()).hexdigest()
 
 

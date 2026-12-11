@@ -5,9 +5,15 @@ type Ref = { id: string; kind: string; title: string; url: string; date: string 
 
 function withCitations(text: string, refs: Ref[]) {
   const byId = new Map(refs.map((r) => [r.id, r]));
-  return text.split(/(\[D\d+\])/g).map((part, i) => {
-    const m = part.match(/^\[(D\d+)\]$/);
-    const r = m && byId.get(m[1]);
+  // citations look like [D3] or a range [D1-D8]; a range links to its first item and lists all in the tooltip
+  return text.split(/(\[D\d+(?:-D\d+)?\])/g).map((part, i) => {
+    const m = part.match(/^\[D(\d+)(?:-D(\d+))?\]$/);
+    const ids = m ? Array.from({ length: Math.max(1, (Number(m[2] ?? m[1]) - Number(m[1])) + 1) }, (_, k) => `D${Number(m[1]) + k}`) : [];
+    const r = ids.length ? byId.get(ids[0]) : undefined;
+    if (r && ids.length > 1) {
+      const tip = ids.map((id) => byId.get(id)).filter(Boolean).map((x) => `[${x!.id}] ${x!.date ?? ""} ${x!.title}`).join("\n");
+      return <span key={i} className="cite" title={tip}>{part}</span>;
+    }
     if (!r) return <span key={i}>{part}</span>;
     return r.url ? (
       <a key={i} className="cite" href={r.url} target="_blank" rel="noreferrer" title={`${r.date ?? ""} ${r.title}`}>{part}</a>

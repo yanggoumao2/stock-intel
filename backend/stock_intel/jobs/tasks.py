@@ -85,6 +85,7 @@ def job_backfill_missing() -> None:
     if cn:
         job_cn_news(cn)
         job_cn_research(cn)
+        job_cn_disclosures(cn)
     if us:
         job_us_filings(us)
 
@@ -125,6 +126,14 @@ def job_cn_notices(days: int = 2) -> None:
     for i in range(days):
         d = (date.today() - timedelta(days=i)).strftime("%Y%m%d")
         _docs(f"cn_notices:{d}", "eastmoney", lambda d=d: aks.fetch_notices_em(d))
+
+
+def job_cn_disclosures(syms: list[str] | None = None, days: int = 90) -> None:
+    """Per-stock announcement history from CNINFO (the all-market Eastmoney feed only covers recent days)."""
+    start = (date.today() - timedelta(days=days)).strftime("%Y%m%d")
+    end = date.today().strftime("%Y%m%d")
+    for s in syms if syms is not None else watched("CN"):
+        _docs(f"cn_disclosures:{s}", "cninfo", lambda s=s: aks.fetch_disclosures_cninfo(s, start, end))
 
 
 def job_cn_news(syms: list[str] | None = None) -> None:

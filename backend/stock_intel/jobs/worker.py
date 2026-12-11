@@ -31,6 +31,7 @@ def build_scheduler() -> BlockingScheduler:
     s.add_job(tasks.job_cn_notices, "interval", minutes=30, id="cn_notices")
     s.add_job(tasks.job_cn_news, "interval", minutes=30, id="cn_news")
     s.add_job(tasks.job_cn_research, "cron", hour=19, minute=0, id="cn_research")
+    s.add_job(tasks.job_cn_disclosures, "cron", hour=20, minute=0, kwargs={"days": 7}, id="cn_disclosures")
     s.add_job(tasks.job_lhb, "cron", day_of_week="mon-fri", hour=18, minute=30, id="lhb")
     s.add_job(tasks.job_us_filings, "interval", hours=2, id="us_filings")
     s.add_job(tasks.job_briefs, "cron", day_of_week="mon-fri", hour=17, minute=0, args=["CN"], id="briefs_cn")
