@@ -1,0 +1,19 @@
+{
+  "appId": "com.stockintel.app",
+  "appName": "股票情报",
+  "webDir": "www",
+  "backgroundColor": "#07090c",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true,
+    "errorPath": "error.html"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#22d3ee"
+    }
+  }
+}

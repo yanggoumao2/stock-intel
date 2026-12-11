@@ -12,6 +12,7 @@ import Lhb from "./pages/Lhb";
 import Alerts from "./pages/Alerts";
 import MePage from "./pages/MePage";
 import Admin from "./pages/Admin";
+import { useNativeNotifications } from "./lib/native";
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -128,6 +129,7 @@ function Authed({ me, watch, setWatch, onLogout }: { me: Me; watch: WatchRow[]; 
   const [unreadR, reloadUnread] = usePoll(api.unreadCount, 30_000, { count: 0 });
   const [ov] = usePoll(api.overview, 120_000, { as_of: null, indices: [] } as Overview);
   const unread = unreadR?.count ?? 0;
+  useNativeNotifications(unread);
 
   const state: AppState = useMemo(() => ({
     me, watch, quotes, unread,
