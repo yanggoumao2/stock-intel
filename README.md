@@ -51,3 +51,18 @@ cd $P/app/backend && STOCK_INTEL_DATA_DIR=$P/data $P/env/venv/bin/python -m stoc
 ```
 
 从 Windows 部署：先把仓库镜像到 `Documents/Codex/CageArchives/stock-intel/repo`，再运行同目录下的 `windows/deploy.ps1`。
+
+## 许可与声明 / License
+
+© 2026 Kunyu Yang（杨昆谕）。**源码公开，但不是开源软件**：本项目按 [PolyForm Strict License 1.0.0](LICENSE) 授权。
+你可以阅读代码，并为非商业目的（个人学习、研究、教学、业余使用）安装和使用；未经书面许可，不得修改、基于它开发其他软件，
+或分发其任何部分（源码或安装包，改过或没改过）。贡献者可以为提交 pull request 而修改代码（见 [LICENSE](LICENSE)）。
+其他用途请联系 kyyang26@m.fudan.edu.cn。
+
+Source-available, not open source: licensed under the [PolyForm Strict License 1.0.0](LICENSE). You may read the code
+and use the software for noncommercial purposes; you may not change it, build on it or redistribute it without
+written permission.
+
+- 行情、公告、新闻、研报标题等数据来自新浪财经、东方财富、巨潮资讯、财联社和美国 SEC，版权归原发布方；本项目只为个人使用抓取，研报只给链接不转载。
+- 本软件只整理公开信息，所显示的任何内容（包括 AI 简报）都**不构成投资建议**，使用风险自负。
+- 第三方组件及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
