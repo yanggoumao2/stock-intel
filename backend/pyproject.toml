@@ -25,5 +25,8 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["stock_intel*"]
 
+[tool.setuptools.package-data]
+stock_intel = ["api/pages/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

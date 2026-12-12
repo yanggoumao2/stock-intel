@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- tray icon with unread dot (same red as the web badge) -->
+  <path d="M1 1 H25 L31 7 V31 H7 L1 25 Z" fill="#0a0d1a" stroke="#2a3352" stroke-width="1.5"/>
+  <path d="M6 22 L12 15 L17 19 L25 10" fill="none" stroke="#22e4f5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="7" r="6" fill="#ff4d5e" stroke="#05060d" stroke-width="1.5"/>
+</svg>

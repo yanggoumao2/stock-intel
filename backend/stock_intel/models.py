@@ -140,3 +140,41 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(default=localnow)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     __table_args__ = (Index("ix_notifications_user_read", "user_id", "read"),)
+
+
+# ---------- devices, phone pairing, disabled accounts (v4) ----------
+# New tables only: the app has no migrations (create_all), so columns cannot be added to old tables.
+class LoginDevice(Base):
+    """Readable facts about one login session, so people can see and sign out their devices."""
+    __tablename__ = "login_devices"
+    id: Mapped[int] = mapped_column(primary_key=True)  # public id; the session token hash is never exposed
+    token_hash: Mapped[str] = mapped_column(ForeignKey("sessions.token_hash", ondelete="CASCADE"), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="web")  # web | android | desktop
+    name: Mapped[str] = mapped_column(String(80), default="")
+    via: Mapped[str] = mapped_column(String(12), default="password")  # password | register | pair | unknown
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class PairCode(Base):
+    """One-time phone login code shown as a QR code on a signed-in computer (only its hash is stored)."""
+    __tablename__ = "pair_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    used_token_hash: Mapped[str | None] = mapped_column(String(64))
+    used_device: Mapped[str] = mapped_column(String(80), default="")
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class DisabledUser(Base):
+    """An account an admin has switched off: it cannot log in, and its sessions were deleted."""
+    __tablename__ = "disabled_users"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    disabled_at: Mapped[datetime] = mapped_column(default=utcnow)
+    disabled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

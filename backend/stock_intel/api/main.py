@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from .. import alerts, auth, brief, finsummary, market, symbols, texts
 from ..config import get_settings
 from ..db import db_ready, get_session, init_db
+from .account import client_ip as _client_ip, router as account_router, set_cookie as _set_cookie
 from ..models import AlertRule, Bar, Document, FetchLog, Fundamental, Notification, Security, User, WatchItem
 
 @asynccontextmanager
@@ -39,25 +40,10 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=256)
 
 
-def _client_ip(request: Request) -> str:
-    """Real client IP. Behind the tunnel every request comes from 127.0.0.1, so trust the
-    tunnel's header only then; a direct remote caller cannot spoof it."""
-    host = request.client.host if request.client else ""
-    if host in ("127.0.0.1", "::1"):
-        return request.headers.get("cf-connecting-ip", host).strip()[:64]
-    return host
-
-
-def _set_cookie(resp: Response, token: str) -> None:
-    s = get_settings()
-    resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", secure=s.cookie_secure,
-                    max_age=s.session_days * 86400)
-
-
 @app.post("/api/auth/register")
-def register(body: RegisterIn, resp: Response, db: Session = Depends(get_session)):
+def register(body: RegisterIn, request: Request, resp: Response, db: Session = Depends(get_session)):
     user = auth.register(db, body.invite_code, body.username, body.password)
-    _set_cookie(resp, auth.open_session(db, user))
+    _set_cookie(resp, auth.open_session(db, user, request, via="register", ip=_client_ip(request)))
     return {"username": user.username}
 
 
@@ -72,7 +58,9 @@ def login(body: LoginIn, request: Request, resp: Response, db: Session = Depends
         auth.note_login_failure(key)
         raise HTTPException(401, "用户名或密码错误")
     auth.clear_login_failures(key)
-    _set_cookie(resp, auth.open_session(db, user))
+    if auth.is_disabled(db, user.id):  # checked after the password, so it reveals nothing to guessers
+        raise HTTPException(403, "账号已停用，请联系管理员")
+    _set_cookie(resp, auth.open_session(db, user, request, ip=_client_ip(request)))
     return {"username": user.username}
 
 
@@ -481,6 +469,9 @@ def notification_mark_read(body: ReadIn, user: User = Depends(auth.current_user)
     n = db.execute(stmt.values(read=True)).rowcount
     db.commit()
     return {"updated": n}
+
+
+app.include_router(account_router)  # before the SPA catch-all below, which would swallow /pair and /download
 
 
 # ---------- frontend (built SPA) ----------

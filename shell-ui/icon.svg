@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <!-- 股票情报 app icon source (same drawing as BrandMark in web/src/components/ui.tsx).
+       Exports: .ico 16/24/32/48/256, Android launcher, tray 16/32 (tray: drop the magenta dot and base line;
+       unread tray variant: add a #ff4d5e dot top-right, d=6px@16 / 10px@32, 1px #05060d ring). -->
+  <path d="M1 1 H51 L63 13 V63 H13 L1 51 Z" fill="#0a0d1a" stroke="#2a3352" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M1 1 H16" stroke="#22e4f5" stroke-width="2.5"/>
+  <path d="M12 43 L24 31 L33 38 L49 20" fill="none" stroke="#22e4f5" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="49" cy="20" r="4.5" fill="#ff3dbb"/>
+  <path d="M14 51 H50" stroke="#2a3352" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
