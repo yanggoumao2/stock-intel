@@ -190,6 +190,7 @@ button.watching { color: var(--amber); border-color: rgba(240, 180, 76, .4); }
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; letter-spacing: .06em; flex: none; }
 .brand:hover { text-decoration: none; }
+.back-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px; margin-right: calc(-1 * var(--s2)); color: var(--text-2); flex: none; }
 .brand-mark { width: 24px; height: 24px; flex: none; }
 .brand small { font: 500 10px var(--mono); color: var(--dim); letter-spacing: .14em; }
 .topnav { display: flex; align-items: stretch; height: 100%; gap: 2px; }

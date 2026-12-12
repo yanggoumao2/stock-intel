@@ -100,6 +100,21 @@ function UserMenu({ me, logout }: { me: Me; logout: () => void }) {
   );
 }
 
+/** Back button for pages that are not one of the bottom tabs (stock detail, admin). */
+function BackButton() {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const isTab = loc.pathname === "/" || NAV.some((n) => n.to !== "/" && loc.pathname === n.to) || loc.pathname === "/me";
+  if (isTab) return null;
+  // react-router stores its position in history.state.idx; 0 means this page was opened directly.
+  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+  return (
+    <button className="ghost back-btn" aria-label="返回" onClick={() => (canGoBack ? nav(-1) : nav("/"))}>
+      <Icon name="back" size={20} />
+    </button>
+  );
+}
+
 const NAV = [
   { to: "/", label: "总览", icon: "home" as const, end: true },
   { to: "/watch", label: "自选", icon: "star" as const },
@@ -145,6 +160,7 @@ function Authed({ me, watch, setWatch, onLogout }: { me: Me; watch: WatchRow[]; 
     <AppCtx.Provider value={state}>
       <div className="shell">
         <header className="topbar">
+          <BackButton />
           <Link to="/" className="brand">
             <BrandMark />
             <span className="brand-name">股票情报 <small>TERMINAL</small></span>
