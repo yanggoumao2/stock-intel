@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { fmtNum, fmtPrice, type WatchQuote, type WatchRow } from "../api";
+import { dir, fmtNum, fmtPrice, type WatchQuote, type WatchRow } from "../api";
 import { MarketTag, Pct, Sparkline } from "./ui";
 
 export type Row = WatchRow & Partial<WatchQuote>;
@@ -56,7 +56,7 @@ export function QuoteTable({ rows, compact }: { rows: Row[]; compact?: boolean }
                     <span className="sy">{r.symbol}</span>
                   </div>
                 </td>
-                <td className={`r ${r.change_pct == null ? "" : r.change_pct >= 0 ? "up" : "down"}`}>{fmtPrice(r.last)}</td>
+                <td className={`r ${r.change_pct == null ? "" : dir(r.change_pct)}`}>{fmtPrice(r.last)}</td>
                 <td className="r"><Pct v={r.change_pct} pill /></td>
                 <td className="r">{fmtNum(r.amount)}</td>
                 {!compact && <td className="r">{fmtNum(r.volume, 0)}</td>}
@@ -88,12 +88,12 @@ export function QuoteTable({ rows, compact }: { rows: Row[]; compact?: boolean }
 
 /** Color intensity saturates at ±5 %; tile size grows with turnover (log scale). */
 function heatColor(p: number | null | undefined): string {
-  if (p == null) return "#1a212d";
+  if (p == null) return "#1b2238";
   const t = Math.min(Math.abs(p) / 5, 1);
-  const [r, g, b] = p >= 0 ? [245, 71, 91] : [25, 195, 125];
-  const base = [20, 26, 36];
+  const [r, g, b] = p >= 0 ? [255, 77, 94] : [31, 210, 138];  // --up / --down
+  const base = [16, 20, 38];                                   // near --panel-2
   const mix = (a: number, c: number) => Math.round(a + (c - a) * (0.25 + 0.6 * t));
-  return p === 0 ? "#2a3140" : `rgb(${mix(base[0], r)},${mix(base[1], g)},${mix(base[2], b)})`;
+  return p === 0 ? "#252c44" : `rgb(${mix(base[0], r)},${mix(base[1], g)},${mix(base[2], b)})`;
 }
 
 export function Heatmap({ rows }: { rows: Row[] }) {

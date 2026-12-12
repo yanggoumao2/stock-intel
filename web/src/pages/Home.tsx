@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, fmtPrice, fmtTime, type Doc, type Movers, type Overview, type WatchQuote } from "../api";
+import { api, dir, fmtPrice, fmtTime, type Doc, type Movers, type Overview, type WatchQuote } from "../api";
 import { useApp } from "../store";
 import { Async, Empty, Loading, Panel, Pct, Sparkline, usePoll } from "../components/ui";
 import { Heatmap, QuoteTable, mergeQuotes } from "../components/Quotes";
@@ -11,7 +11,7 @@ function Indices({ ov }: { ov: Overview | null }) {
   return (
     <div className="indices">
       {ov.indices.map((i) => {
-        const d = i.change_pct == null ? "" : i.change_pct >= 0 ? "up" : "down";
+        const d = i.change_pct == null ? "" : dir(i.change_pct);  // 0 → "flat" (neutral)
         return (
           <div key={i.symbol} className={`idx ${d}`}>
             <div className="nm"><span className="ellipsis">{i.name}</span><span className="region">{i.region}</span></div>
@@ -88,6 +88,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
         <div className="col">
           <Panel
             title="自选行情"
+            en="WATCHLIST"
             flush
             extra={
               <>
@@ -104,7 +105,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
               view === "heat" ? (rows.some((r) => r.change_pct != null) ? <Heatmap rows={rows} /> : <Empty text="暂无行情数据" />) :
               <QuoteTable rows={rows} compact />}
           </Panel>
-          <Panel title="涨跌榜" flush extra={<span className="dim xs mono">{movers?.scope === "cn" ? "A 股全市场" : "自选范围"}{movers?.as_of ? ` · ${fmtTime(movers.as_of)}` : ""}</span>}>
+          <Panel title="涨跌榜" en="MOVERS" flush extra={<span className="dim xs mono">{movers?.scope === "cn" ? "A 股全市场" : "自选范围"}{movers?.as_of ? ` · ${fmtTime(movers.as_of)}` : ""}</span>}>
             {movers === null ? <Loading /> : !movers || (movers.gainers.length === 0 && movers.losers.length === 0) ? <Empty /> : (
               <div className="movers">
                 <MoverList title="涨幅前列" rows={movers.gainers} />
@@ -113,7 +114,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
             )}
           </Panel>
         </div>
-        <Panel title="财经快讯" flush extra={<span className="dim xs mono">财联社 · 5 分钟</span>}>
+        <Panel title="财经快讯" en="FLASH" flush extra={<span className="dim xs mono">财联社 · 5 分钟</span>}>
           <FlashFeed />
         </Panel>
       </div>

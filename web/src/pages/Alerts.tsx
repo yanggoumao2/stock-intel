@@ -38,6 +38,7 @@ export default function Alerts() {
       <div className="grid-2">
         <Panel
           title="通知"
+          en="INBOX"
           flush
           extra={
             <>
@@ -63,7 +64,7 @@ export default function Alerts() {
             ))}
           </Async>
         </Panel>
-        <Panel title="提醒规则" flush extra={<span className="dim xs mono">{rules?.length ?? 0} 条</span>}>
+        <Panel title="提醒规则" en="RULES" flush extra={<span className="dim xs mono">{rules?.length ?? 0} 条</span>}>
           <Async data={rules} empty="还没有提醒规则">
             {(rs) => rs.map((r) => (
               <div key={r.id} className={`rule ${r.enabled ? "" : "off"}`}>

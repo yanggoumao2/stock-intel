@@ -1,5 +1,47 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { dir, fmtPct } from "../api";
+
+/* ---------- 界面效果（标准 / 简洁） ---------- */
+export type Fx = "full" | "lite";
+const FX_KEY = "stockintel.fx";
+
+/** Saved choice, else "lite" when the OS asks for reduced motion, else "full". */
+export function readFx(): Fx {
+  try {
+    const v = localStorage.getItem(FX_KEY);
+    if (v === "full" || v === "lite") return v;
+  } catch { /* storage blocked */ }
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "lite" : "full";
+}
+
+export function applyFx(fx: Fx) {
+  document.documentElement.dataset.fx = fx;
+}
+
+if (typeof document !== "undefined") applyFx(readFx());
+
+/** "界面效果" switch for the 我的 page / user menu: 标准 = animations + scanlines, 简洁 = static. */
+export function FxToggle() {
+  const [fx, setFx] = useState<Fx>(readFx);
+  const pick = (v: Fx) => {
+    setFx(v);
+    applyFx(v);
+    try { localStorage.setItem(FX_KEY, v); } catch { /* ignore */ }
+  };
+  return (
+    <div className="fx-toggle">
+      <div className="row between">
+        <span>界面效果</span>
+        <div className="seg" role="radiogroup" aria-label="界面效果">
+          <button role="radio" aria-checked={fx === "full"} className={fx === "full" ? "on" : ""} onClick={() => pick("full")}>标准</button>
+          <button role="radio" aria-checked={fx === "lite"} className={fx === "lite" ? "on" : ""} onClick={() => pick("lite")}>简洁</button>
+        </div>
+      </div>
+      <div className="xs muted" style={{ marginTop: 4 }}>简洁：关闭动画和扫描线，更省电。</div>
+    </div>
+  );
+}
 
 type IconName = "home" | "star" | "list" | "bell" | "user" | "search" | "plus" | "trash" | "check" | "x" | "chevron" | "logout" | "shield" | "refresh" | "back";
 
@@ -32,23 +74,26 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {
   return (
+    // same drawing as shell-ui/icon.svg (source of the app / tray icons)
     <svg className={className} viewBox="0 0 64 64" aria-hidden>
-      <rect x="1" y="1" width="62" height="62" rx="14" fill="#0b0f16" stroke="#252e3d" strokeWidth="2" />
-      <path d="M12 42 L24 30 L33 37 L50 18" fill="none" stroke="#2ad4e6" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="50" cy="18" r="4.5" fill="#2ad4e6" />
-      <path d="M12 50 H52" stroke="#252e3d" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M1 1 H51 L63 13 V63 H13 L1 51 Z" fill="#0a0d1a" stroke="#2a3352" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M1 1 H16" stroke="#22e4f5" strokeWidth="2.5" />
+      <path d="M12 43 L24 31 L33 38 L49 20" fill="none" stroke="#22e4f5" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="49" cy="20" r="4.5" fill="#ff3dbb" />
+      <path d="M14 51 H50" stroke="#2a3352" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function Panel({ title, extra, children, flush, className = "" }: {
-  title?: ReactNode; extra?: ReactNode; children: ReactNode; flush?: boolean; className?: string;
+/** `en` is an optional small English tag after the Chinese title (decoration only, e.g. "WATCHLIST"). */
+export function Panel({ title, en, extra, children, flush, className = "" }: {
+  title?: ReactNode; en?: string; extra?: ReactNode; children: ReactNode; flush?: boolean; className?: string;
 }) {
   return (
     <section className={`panel ${className}`}>
       {(title || extra) && (
         <div className="panel-h">
-          {title && <h2>{title}</h2>}
+          {title && <h2>{title}{en && <span className="en" aria-hidden>{en}</span>}</h2>}
           {extra && <div className="extra">{extra}</div>}
         </div>
       )}
@@ -58,7 +103,7 @@ export function Panel({ title, extra, children, flush, className = "" }: {
 }
 
 export const Empty = ({ text = "暂无数据" }: { text?: string }) => <div className="empty">{text}</div>;
-export const Loading = () => <div className="loading">LOADING </div>;
+export const Loading = () => <div className="loading">正在载入 </div>;
 
 /** Renders loading / empty / content for an async list (null = loading, [] or undefined-like = empty). */
 export function Async<T>({ data, empty, children }: { data: T[] | null; empty?: string; children: (d: T[]) => ReactNode }) {
@@ -110,14 +155,16 @@ export function Modal({ title, onClose, children, foot }: { title: string; onClo
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
-  return (
+  // Portal to <body>: panels use clip-path, which would otherwise clip this fixed overlay.
+  return createPortal(
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-label={title}>
         <div className="panel-h"><h2>{title}</h2><div className="extra"><button className="ghost icon" onClick={onClose} aria-label="关闭"><Icon name="x" size={16} /></button></div></div>
         <div className="panel-b">{children}</div>
         {foot && <div className="foot">{foot}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

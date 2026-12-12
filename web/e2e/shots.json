@@ -1,0 +1,165 @@
+[
+ {
+  "name": "01-home",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/"
+ },
+ {
+  "name": "02-watch",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/watch"
+ },
+ {
+  "name": "03-stock",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/s/600519.SH",
+  "wait": 2500
+ },
+ {
+  "name": "04-alerts",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/alerts"
+ },
+ {
+  "name": "05-lhb",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/lhb"
+ },
+ {
+  "name": "06-me",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/me",
+  "full": true
+ },
+ {
+  "name": "07-me-password",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/me",
+  "click": [
+   "text:展开"
+  ],
+  "full": true
+ },
+ {
+  "name": "08-me-kick-all-confirm",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/me",
+  "click": [
+   "text:退出其它所有设备"
+  ],
+  "full": true
+ },
+ {
+  "name": "10-connect-default",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone",
+  "full": true
+ },
+ {
+  "name": "11-connect-code-blurred",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone",
+  "click": [
+   "input[type=checkbox]"
+  ],
+  "full": true
+ },
+ {
+  "name": "12-connect-code-live",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone",
+  "click": [
+   "input[type=checkbox]",
+   "text:点击显示二维码"
+  ],
+  "full": true
+ },
+ {
+  "name": "13-connect-used",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone&pair=used",
+  "click": [
+   "input[type=checkbox]",
+   "text:点击显示二维码"
+  ],
+  "clickWait": 4500,
+  "full": true
+ },
+ {
+  "name": "15-connect-nopublic",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone&nodev=1",
+  "full": true
+ },
+ {
+  "name": "20-admin",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/admin",
+  "full": true
+ },
+ {
+  "name": "30-login",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?anon=1&to=/"
+ },
+ {
+  "name": "31-home-lite",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/&fx=lite"
+ },
+ {
+  "name": "40-setup",
+  "url": "http://127.0.0.1:8698/setup.html"
+ },
+ {
+  "name": "41-setup-empty",
+  "url": "http://127.0.0.1:8698/setup.html?recent=0"
+ },
+ {
+  "name": "42-error-unreachable",
+  "url": "http://127.0.0.1:8698/error.html?reason=unreachable"
+ },
+ {
+  "name": "43-error-offline",
+  "url": "http://127.0.0.1:8698/error.html?reason=offline"
+ },
+ {
+  "name": "44-error-cert",
+  "url": "http://127.0.0.1:8698/error.html?reason=cert"
+ },
+ {
+  "name": "50-pair-plain",
+  "url": "http://127.0.0.1:8699/pair"
+ },
+ {
+  "name": "51-pair-code",
+  "url": "http://127.0.0.1:8699/pair#c=QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+  "pre": true
+ },
+ {
+  "name": "52-download",
+  "url": "http://127.0.0.1:8699/download",
+  "full": true
+ },
+ {
+  "name": "14-connect-http",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone",
+  "eval": "(()=>{const el=document.querySelector(\"select.addr-select\");const o=[...el.options].find(o=>o.value.startsWith(\"http://\"));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,\"value\").set.call(el,o.value);el.dispatchEvent(new Event(\"change\",{bubbles:true}));return true})()",
+  "full": true
+ },
+ {
+  "name": "16-connect-tailscale",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone",
+  "eval": "(()=>{const el=document.querySelector(\"select.addr-select\");const o=[...el.options].find(o=>o.value.includes(\"ts.net\"));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,\"value\").set.call(el,o.value);el.dispatchEvent(new Event(\"change\",{bubbles:true}));return true})()",
+  "click": [
+   "input[type=checkbox]"
+  ],
+  "full": true
+ },
+ {
+  "name": "17-connect-revoked",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/connect-phone&pair=revoked",
+  "click": [
+   "input[type=checkbox]",
+   "text:点击显示二维码"
+  ],
+  "clickWait": 4500,
+  "full": true
+ },
+ {
+  "name": "21-admin-users-scrolled",
+  "url": "http://127.0.0.1:5199/e2e/qa.html?to=/admin",
+  "eval": "(()=>{document.querySelectorAll('.tbl-wrap').forEach(w=>w.scrollLeft=9999);return true})()",
+  "sizes": [
+   [
+    390,
+    844
+   ]
+  ],
+  "scroll": 300
+ }
+]

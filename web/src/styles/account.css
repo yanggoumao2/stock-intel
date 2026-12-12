@@ -1,0 +1,175 @@
+/* ============================================================
+   Account pages: 连接手机 (/connect-phone), 登录设备, 改密码, admin user / invite rows.
+   Owned by webapp; uses only the tokens in styles.css. Follows r2-visual §1.5:
+   the QR is always black-on-white with a 4-module quiet zone; the neon lives on the frame only
+   (cyan corners, one scanline in "full" mode). Colour = meaning, always with an icon + text:
+   --accent ✓ ok / https public · --amber ⓘ Tailscale, LAN, last 30 s · --danger ⚠ plain http, key warning.
+   Never red/green for state (A-share red = up).
+   ============================================================ */
+
+/* ---------- shared bits (scoped, so they cannot leak into other pages) ---------- */
+:is(.connect-page, .devices, .pw-form, .admin-acct) .ok { color: var(--accent); }
+:is(.connect-page, .devices, .pw-form, .admin-acct) .info { color: var(--amber); }
+:is(.connect-page, .devices, .pw-form, .admin-acct) .warn { color: var(--danger); }
+
+.connect-page .note {
+  margin-top: var(--s3);
+  padding: 10px 12px;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  border: 1px solid currentColor;
+  border-left-width: 3px;
+  border-radius: var(--r);
+}
+.connect-page .note.info { color: var(--text); border-color: var(--amber); background: rgba(255, 194, 75, .06); }
+.connect-page .note.warn { color: var(--text); border-color: var(--danger); background: rgba(255, 107, 74, .07); }
+.connect-page .note .mark { color: var(--danger); }
+.connect-page .note.info .mark { color: var(--amber); }
+.connect-page .note .code { color: var(--text); }
+
+.confirm-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.confirm-row > span { color: var(--text-2); }
+
+/* ---------- 连接手机: address picker ---------- */
+.connect-page { max-width: 760px; }
+.addr-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+}
+.addr-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.addr-hint { margin-top: 6px; }
+.addr-hint.warn {
+  padding: 6px 10px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r);
+  background: rgba(255, 107, 74, .07);
+}
+
+.pair-opt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  font-size: var(--fs-lg);
+  color: var(--text);
+  cursor: pointer;
+}
+.pair-opt input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.pair-opt.disabled { color: var(--dim); cursor: not-allowed; }
+
+/* ---------- 连接手机: QR ---------- */
+.qr-area { display: flex; gap: var(--s5); align-items: flex-start; }
+.qr-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
+
+.qr-frame {
+  position: relative;
+  flex: none;
+  width: 268px;
+  padding: 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  overflow: hidden;
+}
+.qr-box {
+  position: relative;
+  z-index: 1;               /* above the scanline: the code itself is never covered */
+  background: #fff;         /* black-on-white, always (scanners, Huawei camera) */
+  line-height: 0;
+}
+.qr-box svg { display: block; width: 100%; height: auto; }
+
+.qr-corner { position: absolute; z-index: 2; width: 14px; height: 14px; border: 0 solid var(--accent); }
+.qr-corner.tl { top: 4px; left: 4px; border-top-width: 2px; border-left-width: 2px; }
+.qr-corner.tr { top: 4px; right: 4px; border-top-width: 2px; border-right-width: 2px; }
+.qr-corner.bl { bottom: 4px; left: 4px; border-bottom-width: 2px; border-left-width: 2px; }
+.qr-corner.br { bottom: 4px; right: 4px; border-bottom-width: 2px; border-right-width: 2px; }
+[data-fx="full"] .qr-corner { filter: drop-shadow(0 0 4px var(--accent)); }
+
+/* one scanline sweeping the frame margin, behind the white code; "full" mode only */
+[data-fx="full"] .qr-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;                  /* full-frame layer: % below follows the frame's size */
+  background: linear-gradient(to bottom, var(--accent-line) 0 2px, transparent 2px);
+  pointer-events: none;
+  animation: qr-scan 2.4s linear infinite;
+}
+@keyframes qr-scan { from { transform: translateY(0); } to { transform: translateY(100%); } }
+
+/* code hidden until "点击显示二维码" */
+.qr-frame.blurred .qr-box { filter: blur(6px); }
+.qr-frame.blurred::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: rgba(5, 6, 13, .55);
+}
+.qr-reveal, .qr-spent {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 32px);
+  white-space: normal;
+}
+
+.countdown { font-family: var(--mono); font-size: var(--fs-lg); color: var(--accent); }
+.countdown.soon { color: var(--amber); }
+.countdown.soon::before { content: "ⓘ "; }
+
+.pair-status { min-height: 20px; color: var(--muted); font-family: var(--mono); }
+[data-fx="full"] .pair-status .cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
+[data-fx="lite"] .pair-status .cursor::after { content: "…"; }
+
+@media (max-width: 640px) {
+  .qr-area { flex-direction: column; align-items: stretch; }
+  .qr-frame { align-self: center; width: min(268px, 100%); }
+}
+
+/* ---------- 登录设备 ---------- */
+.device-list { list-style: none; margin: 0; padding: 0; }
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.device-row:last-child { border-bottom: none; }
+.device-ico { flex: none; color: var(--text-2); }
+.device-row.self .device-ico { color: var(--accent); }
+.device-main { flex: 1; min-width: 0; }
+.device-name { display: flex; align-items: center; gap: var(--s2); min-width: 0; color: var(--text); }
+.device-meta { margin-top: 2px; }
+.device-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.tag.self { flex: none; color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+
+/* ---------- 改密码 ---------- */
+.pw-form { display: flex; flex-direction: column; gap: var(--s3); max-width: 360px; }
+.pw-form button.primary { align-self: flex-start; min-width: 120px; }
+
+/* ---------- admin: users / invites ---------- */
+.tag.off { color: var(--dim); border-color: var(--line-2); }
+.admin-acct .confirm-row { justify-content: flex-end; }
+.qr-spent { color: var(--text); text-align: center; font-family: var(--mono); }
+
+/* admin tables stay one line per cell; .tbl-wrap scrolls sideways on phones */
+.admin-acct .tbl th, .admin-acct .tbl td { white-space: nowrap; }

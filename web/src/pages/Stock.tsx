@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, fmtNum, fmtPrice, fmtTime, safeUrl, type Bars, type Doc, type LhbRow, type SecurityInfo } from "../api";
+import { api, dir, fmtNum, fmtPrice, fmtTime, safeUrl, type Bars, type Doc, type LhbRow, type SecurityInfo } from "../api";
 import { isCN, useApp } from "../store";
 import { Async, Icon, Loading, MarketTag, Panel, Pct, useToast } from "../components/ui";
 import KLine, { type Overlay, type SubInd } from "../components/KLine";
@@ -127,7 +127,7 @@ export default function Stock() {
   const q = info.quote;
   const last = wq?.last ?? q?.close ?? null;
   const chg = wq?.change_pct ?? q?.change_pct ?? null;
-  const d = chg == null ? "" : chg >= 0 ? "up" : "down";
+  const d = chg == null ? "" : dir(chg);
   const toggleWatch = () => (watched ? api.unwatch(canon) : api.watch(canon))
     .then(() => { reloadWatch(); say(watched ? "已移出自选" : "已加入自选，行情约一分钟内开始抓取"); })
     .catch((e) => say(e.message));

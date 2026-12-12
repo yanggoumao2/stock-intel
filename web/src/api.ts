@@ -23,7 +23,9 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
     }
     throw new ApiError(r.status, msg);
   }
-  return r.json() as Promise<T>;
+  if (r.status === 204) return undefined as T;
+  const text = await r.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export type Me = { username: string; is_admin: boolean };
@@ -62,6 +64,32 @@ export type AlertRule = {
 export type AlertIn = { symbol: string; kind: AlertKind; threshold: number | null; enabled: boolean; note: string };
 export type Notice = { id: number; alert_id: number | null; symbol: string | null; title: string; body: string; created_at: string; read: boolean };
 
+export type AppInfo = {
+  app: string; name?: string; server_version?: string;
+  apk?: { version: string; url: string; file?: string; size?: number; sha256?: string; cert_fp?: string } | null;
+  desktop?: { version: string; url: string; file?: string; size?: number; sha256?: string } | null;
+  /** only present when signed in */
+  public_urls?: string[];
+  pair_minutes?: number;
+};
+export type DeviceKind = "web" | "android" | "desktop";
+/** New endpoints send UTC times with a Z suffix. */
+export type LoginDevice = {
+  id: number; kind: DeviceKind; name: string; via: "password" | "register" | "pair" | "unknown";
+  created_at: string; last_seen_at: string; current: boolean;
+};
+export type PairStatus = "pending" | "used" | "expired" | "cancelled" | "revoked";
+export type PairState = { id: number; status: PairStatus; expires_at: string; used_at: string | null; device: string };
+export type PairCreated = PairState & { code: string; link: string };
+export type AdminUser = {
+  id: number; username: string; is_admin: boolean; created_at: string | null; disabled: boolean;
+  sessions: number; last_seen_at: string | null;
+};
+export type AdminInvite = {
+  id: number; note: string; expires_at: string | null; used_at: string | null; used_by: string | null;
+  status: "open" | "used" | "expired";
+};
+
 export const api = {
   me: () => req<Me>("GET", "/api/me"),
   login: (username: string, password: string) => req<Me>("POST", "/api/auth/login", { username, password }),
@@ -95,6 +123,20 @@ export const api = {
   notifications: (unreadOnly = false, limit = 50) =>
     req<Notice[]>("GET", `/api/notifications?unread_only=${unreadOnly}&limit=${limit}`),
   unreadCount: () => req<{ count: number }>("GET", "/api/notifications/unread_count"),
+  appInfo: () => req<AppInfo>("GET", "/api/app/info"),
+  /** `url` = the address the phone will open; non-https → 400, no code issued */
+  createPair: (url: string) => req<PairCreated>("POST", "/api/pair", { url }),
+  pairState: (id: number) => req<PairState>("GET", `/api/pair/${id}`),
+  revokePair: (id: number) => req("DELETE", `/api/pair/${id}/session`),
+  sessions: () => req<LoginDevice[]>("GET", "/api/sessions"),
+  endSession: (id: number) => req("DELETE", `/api/sessions/${id}`),
+  endOtherSessions: () => req<{ ended: number }>("POST", "/api/sessions/revoke-others"),
+  changePassword: (old_password: string, new_password: string) =>
+    req("POST", "/api/auth/password", { old_password, new_password }),
+  adminUsers: () => req<AdminUser[]>("GET", "/api/admin/users"),
+  setUserDisabled: (id: number, disabled: boolean) => req("POST", `/api/admin/users/${id}/${disabled ? "disable" : "enable"}`),
+  adminInvites: () => req<AdminInvite[]>("GET", "/api/admin/invites"),
+  revokeInvite: (id: number) => req("DELETE", `/api/admin/invites/${id}`),
   markRead: (ids: number[] | "all") => req("POST", "/api/notifications/read", ids === "all" ? { all: true } : { ids }),
 };
 

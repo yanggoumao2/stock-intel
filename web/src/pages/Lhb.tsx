@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, fmtNum, type LhbRow } from "../api";
+import { api, dir, fmtNum, type LhbRow } from "../api";
 import { Async, Panel } from "../components/ui";
 import LhbTable from "../components/LhbTable";
 
@@ -42,11 +42,12 @@ export default function Lhb() {
           <div className="idx"><div className="nm">上榜个股</div><div className="px num">{rows.length}</div></div>
           <div className="idx"><div className="nm">净买入个股</div><div className="px num up">{buyers}</div></div>
           <div className="idx"><div className="nm">净卖出个股</div><div className="px num down">{rows.length - buyers}</div></div>
-          <div className={`idx ${net >= 0 ? "up" : "down"}`}><div className="nm">合计净买额</div><div className={`px num ${net >= 0 ? "up" : "down"}`}>{fmtNum(net)}</div></div>
+          <div className={`idx ${dir(net)}`}><div className="nm">合计净买额</div><div className={`px num ${dir(net)}`}>{fmtNum(net)}</div></div>
         </div>
       )}
       <Panel
         title={date ? `${date} 上榜明细` : "上榜明细"}
+        en="DRAGON-TIGER"
         flush
         extra={
           <div className="seg">

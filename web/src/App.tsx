@@ -12,6 +12,7 @@ import Lhb from "./pages/Lhb";
 import Alerts from "./pages/Alerts";
 import MePage from "./pages/MePage";
 import Admin from "./pages/Admin";
+import ConnectPhone from "./pages/ConnectPhone";
 import { useNativeNotifications } from "./lib/native";
 
 function Clock() {
@@ -92,6 +93,8 @@ function UserMenu({ me, logout }: { me: Me; logout: () => void }) {
       <button className="ghost user-btn" onClick={() => setOpen(!open)}><Icon name="user" size={16} />{me.username}</button>
       {open && (
         <div className="menu-pop" onClick={() => setOpen(false)}>
+          <Link to="/me">账号与设备</Link>
+          <Link to="/connect-phone">连接手机</Link>
           {me.is_admin && <Link to="/admin">管理后台</Link>}
           <button onClick={logout}>退出登录</button>
         </div>
@@ -189,7 +192,8 @@ function Authed({ me, watch, setWatch, onLogout }: { me: Me; watch: WatchRow[]; 
               <Route path="/lhb" element={<Lhb />} />
               <Route path="/alerts" element={<Alerts />} />
               <Route path="/me" element={<MePage />} />
-              <Route path="/admin" element={me.is_admin ? <Admin /> : <Navigate to="/" />} />
+              <Route path="/connect-phone" element={<ConnectPhone />} />
+              <Route path="/admin" element={me.is_admin ? <Admin meName={me.username} /> : <Navigate to="/" />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
           </main>
