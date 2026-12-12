@@ -255,6 +255,9 @@ button.watching { color: var(--amber); border-color: rgba(240, 180, 76, .4); }
 @keyframes pulse { 50% { opacity: .35; } }
 .bell { position: relative; color: var(--text-2); display: inline-flex; padding: 6px; border-radius: var(--r); }
 .bell:hover { background: var(--hover); text-decoration: none; color: var(--text); }
+.fs-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px; color: var(--text-2); }
+.fs-btn:hover { color: var(--accent); }
+@media (max-width: 760px) { .fs-btn { display: none; } }
 .user-btn { font-family: var(--mono); }
 .menu { position: relative; }
 .menu-pop {

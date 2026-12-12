@@ -43,7 +43,7 @@ export function FxToggle() {
   );
 }
 
-type IconName = "home" | "star" | "list" | "bell" | "user" | "search" | "plus" | "trash" | "check" | "x" | "chevron" | "logout" | "shield" | "refresh" | "back";
+type IconName = "home" | "star" | "list" | "bell" | "user" | "search" | "plus" | "trash" | "check" | "x" | "chevron" | "logout" | "shield" | "refresh" | "back" | "expand" | "compress";
 
 const PATHS: Record<IconName, string> = {
   home: "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z",
@@ -61,6 +61,8 @@ const PATHS: Record<IconName, string> = {
   shield: "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z",
   refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
   back: "M15 6l-6 6 6 6",
+  expand: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  compress: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

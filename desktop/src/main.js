@@ -194,6 +194,8 @@ function createWindow() {
     if (input.control && (k === "=" || k === "+")) { setZoom(+0.1); e.preventDefault(); }
     else if (input.control && k === "-") { setZoom(-0.1); e.preventDefault(); }
     else if (input.control && k === "0") { setZoom(null); e.preventDefault(); }
+    else if (k === "F11") { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
+    else if (k === "Escape" && win.isFullScreen()) { win.setFullScreen(false); }
     else if (k === "F5" || (input.control && k.toLowerCase() === "r")) { e.preventDefault(); reloadCurrent(); }
   });
 
@@ -442,9 +444,11 @@ function registerIpc() {
 
 function lockDownSession() {
   const ses = session.defaultSession;
-  const okClipboard = (perm, url) => perm === "clipboard-sanitized-write" && origin() && sameOrigin(url || "", origin());
-  ses.setPermissionRequestHandler((_wc, perm, cb, details) => cb(Boolean(okClipboard(perm, details.requestingUrl))));
-  ses.setPermissionCheckHandler((_wc, perm, requestingOrigin) => Boolean(okClipboard(perm, requestingOrigin)));
+  // Only two harmless permissions, and only for the configured server: copying text, and the
+  // site's full-screen button.
+  const okPerm = (perm, url) => (perm === "clipboard-sanitized-write" || perm === "fullscreen") && origin() && sameOrigin(url || "", origin());
+  ses.setPermissionRequestHandler((_wc, perm, cb, details) => cb(Boolean(okPerm(perm, details.requestingUrl))));
+  ses.setPermissionCheckHandler((_wc, perm, requestingOrigin) => Boolean(okPerm(perm, requestingOrigin)));
   ses.on("will-download", (e, item) => {
     // Files from the site (e.g. an exported list) go through the normal Save dialog; anything
     // from elsewhere is cancelled.

@@ -13,7 +13,7 @@ import Alerts from "./pages/Alerts";
 import MePage from "./pages/MePage";
 import Admin from "./pages/Admin";
 import ConnectPhone from "./pages/ConnectPhone";
-import { useNativeNotifications } from "./lib/native";
+import { shell, useNativeNotifications } from "./lib/native";
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -118,6 +118,28 @@ function BackButton() {
   );
 }
 
+/** Full-screen toggle (browser Fullscreen API; the desktop app also maps F11). Hidden in the Android
+ *  app, whose WebView does not support element full screen. */
+function FullscreenButton() {
+  const [on, setOn] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const sync = () => setOn(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  if (!document.fullscreenEnabled || shell().kind === "android") return null;
+  const toggle = () => {
+    const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    p?.catch(() => undefined);
+  };
+  const label = on ? "退出全屏（Esc）" : "全屏（F11）";
+  return (
+    <button className="ghost fs-btn" aria-label={label} title={label} onClick={toggle}>
+      <Icon name={on ? "compress" : "expand"} />
+    </button>
+  );
+}
+
 const NAV = [
   { to: "/", label: "总览", icon: "home" as const, end: true },
   { to: "/watch", label: "自选", icon: "star" as const },
@@ -175,6 +197,7 @@ function Authed({ me, watch, setWatch, onLogout }: { me: Me; watch: WatchRow[]; 
           <Search />
           <div className="topbar-r">
             <Clock />
+            <FullscreenButton />
             <Link to="/alerts" className="bell" aria-label={`通知，${unread} 条未读`}>
               <Icon name="bell" />
               {unread > 0 && <span className="badge">{unread > 99 ? "99+" : unread}</span>}
