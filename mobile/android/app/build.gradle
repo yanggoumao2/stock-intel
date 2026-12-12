@@ -1,5 +1,30 @@
 apply plugin: 'com.android.application'
 
+// Release signing. The keystore and its passwords never go into git: they live in a
+// keystore.properties file in the Windows user directory, e.g.
+//   C:/Users/<you>/.stock-intel/keystore.properties
+// with keys storeFile (absolute path to the .jks), storePassword, keyAlias, keyPassword.
+// Its path comes from (first match): gradle property -PstockintelKeystoreProperties=...,
+// environment variable STOCKINTEL_KEYSTORE_PROPERTIES, else <user.home>/.stock-intel/keystore.properties.
+// Debug builds never need it. Generating and keeping the key is Kunyu's decision.
+def keystorePropsPath = project.findProperty('stockintelKeystoreProperties') ?:
+        System.getenv('STOCKINTEL_KEYSTORE_PROPERTIES') ?:
+        new File(System.getProperty('user.home'), '.stock-intel/keystore.properties').path
+def keystorePropsFile = file(keystorePropsPath)
+def keystoreProps = new Properties()
+def releaseSigningProblem = null
+if (!keystorePropsFile.isFile()) {
+    releaseSigningProblem = "找不到签名配置文件 ${keystorePropsFile}（可用环境变量 STOCKINTEL_KEYSTORE_PROPERTIES 或 -PstockintelKeystoreProperties 指定）"
+} else {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+    def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll { !keystoreProps.getProperty(it) }
+    if (missing) {
+        releaseSigningProblem = "签名配置 ${keystorePropsFile} 缺少：${missing.join(', ')}"
+    } else if (!file(keystoreProps.getProperty('storeFile')).isFile()) {
+        releaseSigningProblem = "签名配置里的 storeFile 不存在：${keystoreProps.getProperty('storeFile')}"
+    }
+}
+
 android {
     namespace "com.stockintel.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +32,8 @@ android {
         applicationId "com.stockintel.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "0.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +41,32 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseSigningProblem == null) {
+                storeFile file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigningProblem == null) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+// Fail release builds early and clearly instead of producing an unsigned APK.
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doFirst {
+        if (releaseSigningProblem != null) {
+            throw new GradleException("无法构建正式签名 APK：${releaseSigningProblem}。本机测试请用 assembleDebug。")
         }
     }
 }

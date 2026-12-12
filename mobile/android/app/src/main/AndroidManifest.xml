@@ -23,6 +23,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- stockintel://pair?s=<server>&c=<one-time code>, from the server's /pair page.
+                 MainActivity always asks the user in a native dialog before switching. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stockintel" android:host="pair" />
+            </intent-filter>
+
         </activity>
 
         <provider

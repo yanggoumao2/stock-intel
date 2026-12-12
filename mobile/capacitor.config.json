@@ -2,7 +2,7 @@
   "appId": "com.stockintel.app",
   "appName": "股票情报",
   "webDir": "www",
-  "backgroundColor": "#07090c",
+  "backgroundColor": "#05060d",
   "android": {
     "allowMixedContent": true
   },
