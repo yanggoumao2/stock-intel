@@ -13,3 +13,5 @@
 - 云控制台安全组 / 防火墙放行 22、80、443、7000。8600 不要放行。
 - 以后有了备案域名：把 Caddyfile 的 `https://IP` 换成域名、删掉 `tls { issuer acme { profile shortlived } }` 即可。
 - 网站的登录限流按 `CF-Connecting-IP` 计，Caddy 会把它改写成真实来源 IP，客户端伪造无效。
+- 手机配对码兑换的限流也按真实来源 IP 计：`STOCK_INTEL_CLIENT_IP_HEADER` 要和反代实际传的头一致（Caddy + frp 用默认值 `cf-connecting-ip` 即可；换成别的反代且传 `X-Forwarded-For` 时设为 `x-forwarded-for`）。不一致时所有人会被当成 127.0.0.1。
+- 公网部署还要在 `config.env` 设 `STOCK_INTEL_PUBLIC_URLS=https://<IP或域名>`，“连接手机”页才会给出手机能用的地址。
