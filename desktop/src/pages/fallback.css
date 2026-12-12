@@ -1,0 +1,29 @@
+/* Minimal style used only when shell-ui/shell-ui.css is missing at build time. */
+:root{--bg:#05060d;--panel:#0a0d1a;--line:#1b2238;--line-2:#2a3352;--text:#dde6f3;--muted:#7482a0;--accent:#22e4f5;--accent-2:#ff3dbb;--amber:#ffc24b;--danger:#ff6b4a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+main{max-width:520px;margin:0 auto;padding:56px 24px 32px}
+.brand{display:flex;align-items:center;gap:8px;margin-bottom:32px;font-size:17px}
+.brand .logo{display:inline-block;width:34px;height:34px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E %3Cpath d='M1 1 H51 L63 13 V63 H13 L1 51 Z' fill='%230a0d1a' stroke='%232a3352' stroke-width='2' stroke-linejoin='round'/%3E %3Cpath d='M1 1 H16' stroke='%2322e4f5' stroke-width='2.5'/%3E %3Cpath d='M12 43 L24 31 L33 38 L49 20' fill='none' stroke='%2322e4f5' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E %3Ccircle cx='49' cy='20' r='4.5' fill='%23ff3dbb'/%3E %3Cpath d='M14 51 H50' stroke='%232a3352' stroke-width='2.5' stroke-linecap='round'/%3E %3C/svg%3E") center/contain no-repeat}
+.brand small{color:var(--accent-2);font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.2em}
+.card{background:var(--panel);border:1px solid var(--line-2);padding:24px}
+h1{font-size:22px;font-weight:600;margin:0 0 16px}
+.hint{color:var(--muted);font-size:14px;line-height:1.7;margin:0 0 8px}
+ul.hint{padding-left:20px}
+code{font-family:"Cascadia Mono",Consolas,monospace;color:var(--text);word-break:break-all}
+form{display:flex;flex-direction:column;gap:8px}
+input{height:44px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);padding:0 12px;font-size:15px;font-family:"Cascadia Mono",Consolas,monospace;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(34,228,245,.15)}
+button{height:44px;padding:0 20px;border:0;background:var(--accent);color:#031417;font-size:15px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+button.ghost{background:transparent;border:1px solid var(--line-2);color:var(--text)}
+.row{display:flex;gap:12px;margin-top:12px}.row button{flex:1}
+.warn-bar{margin:4px 0;padding:8px 12px;border-left:3px solid var(--amber);background:rgba(255,194,75,.08);color:var(--amber);font-size:13px}
+.recent{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.recent li{display:flex;gap:4px}
+.recent .pick{flex:1;height:32px;text-align:left;background:transparent;border:1px solid var(--line);color:var(--muted);font:13px "Cascadia Mono",Consolas,monospace}
+.recent .del{height:32px;width:32px;padding:0}
+.status{min-height:22px;font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;color:var(--muted);margin:12px 0 0}
+.status.ok{color:var(--accent)}.status.warn{color:var(--danger)}
+.more{margin-top:8px;color:var(--muted);font-size:12px}
+.foot{color:var(--muted);font-size:12px;margin-top:24px;line-height:1.6}

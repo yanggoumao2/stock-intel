@@ -1,0 +1,20 @@
+{
+  "name": "stock-intel-desktop",
+  "productName": "股票情报",
+  "version": "0.1.0",
+  "description": "股票情报 Windows 电脑版（外壳：直接打开你填写的服务器网站）",
+  "main": "src/main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Kunyu Yang",
+  "scripts": {
+    "prepare-pages": "node scripts/copy-shell-ui.js",
+    "start": "npm run prepare-pages && electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "npm run prepare-pages && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "44.12.2",
+    "electron-builder": "26.18.0"
+  }
+}

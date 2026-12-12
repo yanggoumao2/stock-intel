@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>股票情报 · 连接服务器</title>
+<link rel="stylesheet" href="shell-ui.css">
+</head>
+<body class="shell-page">
+<main>
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>股票情报</b><small>STOCK INTEL // TERMINAL</small></div>
+  <section class="card">
+    <h1 id="title">连接服务器</h1>
+    <form id="f" novalidate>
+      <label for="url" class="hint">服务器地址</label>
+      <input id="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required>
+      <p class="hint">不知道填什么？向给你软件的人要这个地址。</p>
+      <p class="warn-bar" id="insecure" hidden>⚠ 未加密连接，仅限本机、家里局域网或 Tailscale 地址使用。</p>
+      <ul class="recent" id="recent" hidden></ul>
+      <div class="row">
+        <button type="submit" id="go">连 接</button>
+        <button type="button" class="ghost" id="back" hidden>返回</button>
+      </div>
+    </form>
+    <p class="status" id="status" aria-live="polite"></p>
+    <details class="more" id="more" hidden><summary>详细信息</summary><code id="detail"></code></details>
+  </section>
+  <p class="foot">地址只保存在这台电脑上。电脑版只是外壳，登录和数据都来自你填写的服务器。<span id="ver"></span></p>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

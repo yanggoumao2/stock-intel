@@ -1,0 +1,51 @@
+# 股票情报 Windows 电脑版打包配置（electron-builder）
+# 只出 Windows x64 的 NSIS 一键安装包；装到用户目录，不弹管理员授权；不签名。
+appId: com.stockintel.desktop
+productName: 股票情报
+# exe 用英文名，避免部分工具、杀毒软件日志、命令行对中文文件名处理不好；快捷方式仍显示“股票情报”
+executableName: StockIntel
+copyright: Copyright © 2026 Kunyu Yang
+directories:
+  output: out
+  buildResources: build
+files:
+  - src/**
+  - assets/**
+  - package.json
+  - "!src/**/*.test.js"
+  - "!**/*.map"
+# 托盘、窗口图标由主进程从 asar 内的 assets/ 读（desktop/scripts/make-icons.py 从 build/ 复制生成）。
+# 只有系统通知图标要真实文件路径：打包后读 process.resourcesPath/icon.png，所以单独放一份到 resources/。
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+# 纯 JavaScript，没有原生模块，不需要重编译
+npmRebuild: false
+buildDependenciesFromSource: false
+# 不发布到任何地方（下载页由组长手动更新）
+publish: null
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: StockIntel-Setup-${version}.${ext}
+  # 没有代码签名证书（Kunyu 决定不买）：不配置任何证书，electron-builder 会跳过签名、不会因此失败。
+  # 仍保留 signAndEditExecutable（默认 true），让 rcedit 把图标和版本信息写进 exe。
+  # 26.18.0 不签名时不下载 winCodeSign，没有符号链接解压问题；若升级后出现，见 desktop/README.md“已知问题”。
+  verifyUpdateCodeSignature: false
+  requestedExecutionLevel: asInvoker
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: 股票情报
+  uninstallDisplayName: 股票情报
+  # 卸载时保留用户数据（服务器地址、窗口位置），覆盖安装升级也不丢
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  differentialPackage: false

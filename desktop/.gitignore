@@ -1,0 +1,4 @@
+node_modules/
+out/
+# copied from ../shell-ui/shell-ui.css at build time
+src/pages/shell-ui.css
