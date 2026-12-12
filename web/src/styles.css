@@ -704,3 +704,33 @@ body::before {
 @media (max-width: 760px) {
   [data-fx="full"] .brand .brand-name, [data-fx="full"] .page > * { animation: none; }
 }
+
+
+/* p1: technical facts + rule-status card. Neutral grey-blue only: a "met" rule is not good news, so no red/green */
+.tech { display: flex; flex-direction: column; }
+.tech-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s3); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tech-row:last-child { border-bottom: none; }
+.tech-k { color: var(--text-2); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
+.tech-v { font-size: 14px; line-height: 1.7; color: var(--text); }
+.tech-show { margin-left: 8px; }
+.tech-foot { margin-top: var(--s2); }
+.tail-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.tail-cell { background: rgba(91, 157, 255, .06); border: 1px solid rgba(91, 157, 255, .22); border-radius: var(--r-lg); padding: 8px 10px; }
+.tail-caveat { margin-top: 6px; }
+.stale-tag { color: var(--amber); }
+.rules { list-style: none; margin: 0 0 var(--s2); padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.trule { border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+.trule.st-met { border-color: rgba(91, 157, 255, .55); background: rgba(91, 157, 255, .06); }
+.rule-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rule-l { font-weight: 500; color: var(--text); }
+.rule-st { font-size: var(--fs-xs); padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
+.rule-st.st-met { color: var(--text); border-color: rgba(91, 157, 255, .55); background: rgba(91, 157, 255, .14); }
+.rule-st.st-pending { border-style: dashed; }
+.rule-d { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.6; }
+.rule-kv { display: flex; flex-direction: column; gap: 2px; color: var(--text-2); }
+.rule-quote { margin: 4px 0 var(--s2); padding: 6px 10px; border-left: 2px solid var(--line-2); color: var(--text-2); font-size: var(--fs-sm); }
+.rule-note { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 640px) {
+  .tech-row { grid-template-columns: 1fr; gap: 4px; }
+  .tail-pair { grid-template-columns: 1fr; }
+}

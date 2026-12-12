@@ -187,7 +187,7 @@ def test_routine_announcements_are_counted_not_shown(db, monkeypatch):
     assert st["routine_count"] == 10 and "董事会" not in calls[0]
     assert [e["title"] for e in st["events"]] == ["关于持股5%以上股东减持股份预披露公告"]
     assert st["events"][0]["tag"] == "bad" and st["events"][0]["explainer"] == "jianchi"
-    assert st["benchmark"]["name"] == "沪深300" and {f["key"] for f in st["facts"]} == {"rel_20d", "volume", "range_60d"}
+    assert st["benchmark"]["name"] == "沪深300" and {f["key"] for f in st["facts"]} - {"macd", "activity", "tail"} == {"rel_20d", "volume", "range_60d"}
     assert "另有 10 条例行公告" in doc.extra["content"]
     assert doc.extra["validation"]["tier1_covered"]
 

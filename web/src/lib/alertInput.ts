@@ -21,5 +21,9 @@ export function conditionText(kind: AlertKind, threshold: number | null): string
       return threshold != null && threshold > 0 ? `当天涨跌幅低于 +${threshold}%（旧规则，几乎每天都会触发，建议删除重设）`
         : `当天跌幅达到 ${Math.abs(threshold ?? 0)}% 或以上`;
     case "new_announcement": return "有新公告";
+    case "macd_green_shrink": return "日线 MACD 绿柱开始缩短（收盘后检查）";
+    case "macd_red_shrink": return "日线 MACD 红柱开始缩短（收盘后检查）";
+    case "macd_red_long": return "日线 MACD 红柱已连续较长且变长变慢（收盘后检查）";
+    case "activity_up": return "近 5 日振幅和成交量同时比前 20 日放大（收盘后检查）";
   }
 }

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ALERT_KINDS, api, type AlertKind, type AlertRule } from "../api";
+import { ALERT_KINDS, RULE_KINDS, api, needsThreshold, type AlertKind, type AlertRule } from "../api";
 import { Modal } from "./ui";
 import Search from "./Search";
 import { conditionText, toStored } from "../lib/alertInput";
 
-export type AlertPreset = { kind: AlertKind; threshold: number; label?: string };
+export type AlertPreset = { kind: AlertKind; threshold?: number; label?: string };
 
 /** Create an alert. `symbol` fixes the stock (stock page); without it the user picks one.
  * `preset` (from the brief's "关键价位") only fills the form; nothing is saved until the user presses 保存. */
@@ -14,12 +14,13 @@ export default function AlertForm({ symbol, name, last, preset, onClose, onSaved
   const [sym, setSym] = useState(symbol ?? "");
   const [symName, setSymName] = useState(name ?? "");
   const [kind, setKind] = useState<AlertKind>(preset?.kind ?? "price_above");
-  const [threshold, setThreshold] = useState(preset ? String(preset.threshold) : last != null ? String(last) : "");
-  const [note, setNote] = useState(preset?.label ? `${preset.label} ${preset.threshold}` : "");
+  const [threshold, setThreshold] = useState(preset?.threshold != null ? String(preset.threshold) : last != null ? String(last) : "");
+  const [note, setNote] = useState(preset?.label ? `${preset.label}${preset.threshold != null ? ` ${preset.threshold}` : ""}` : "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const meta = ALERT_KINDS.find((k) => k.kind === kind)!;
-  const needsValue = kind !== "new_announcement";
+  const needsValue = needsThreshold(kind);
+  const isRule = RULE_KINDS.includes(kind);
 
   const save = () => {
     const t = Number(threshold);
@@ -62,9 +63,16 @@ export default function AlertForm({ symbol, name, last, preset, onClose, onSaved
         </label>
       )}
       {needsValue && Number(threshold) > 0 && <div className="small">将在 <b>{conditionText(kind, toStored(kind, Number(threshold)))}</b> 时提醒你。</div>}
-      {!needsValue && <div className="small muted">规则创建后出现的每条新公告都会通知一次。</div>}
+      {kind === "new_announcement" && <div className="small muted">规则创建后出现的每条新公告都会通知一次。</div>}
+      {isRule && (
+        <div className="small rule-note">
+          <div>将在 <b>{conditionText(kind, null)}</b> 时提醒你。</div>
+          <div className="muted">每个交易日收盘、日线更新后检查一次，同一天最多提醒一次；行情没更新的那天不检查。
+            条件来自一位长辈转述的看盘经验，未经验证；提醒只告诉你现象出现了，不代表该做什么。</div>
+        </div>
+      )}
       <label className="field">备注（可选）<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="xs dim">价格类提醒同一交易日只触发一次；在行情更新后检查（A 股盘中约每 5 分钟）。</div>
+      {!isRule && <div className="xs dim">价格类提醒同一交易日只触发一次；在行情更新后检查（A 股盘中约每 5 分钟）。</div>}
       {err && <div className="error small">{err}</div>}
     </Modal>
   );

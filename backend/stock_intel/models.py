@@ -1,3 +1,4 @@
+from datetime import date as Date
 from datetime import datetime
 
 from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
@@ -178,3 +179,46 @@ class DisabledUser(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     disabled_at: Mapped[datetime] = mapped_column(default=utcnow)
     disabled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+# ---------- rules phase 1 (2026-12-12): closing-half-hour flow and market-wide daily bars ----------
+class TailFlow(Base):
+    """One A-share's active buying/selling in the closing half hour of one session.
+
+    method "bill": Sina trade list, U/D side per row (rows merge a few seconds of trades); the closing call
+    auction (from 14:57) is excluded from buy/sell/total and kept in auction_amt. Amounts in CNY.
+    """
+    __tablename__ = "tail_flow"
+    symbol: Mapped[str] = mapped_column(String(24), primary_key=True)
+    date: Mapped[Date] = mapped_column(primary_key=True)
+    window: Mapped[str] = mapped_column(String(16), primary_key=True)  # e.g. 14:30-14:57
+    buy_amt: Mapped[float] = mapped_column(Float, default=0)
+    sell_amt: Mapped[float] = mapped_column(Float, default=0)
+    total_amt: Mapped[float] = mapped_column(Float, default=0)
+    big_buy_amt: Mapped[float] = mapped_column(Float, default=0)
+    big_sell_amt: Mapped[float] = mapped_column(Float, default=0)
+    auction_amt: Mapped[float] = mapped_column(Float, default=0)
+    big_threshold: Mapped[float] = mapped_column(Float, default=200000)
+    ticks: Mapped[int] = mapped_column(Integer, default=0)
+    method: Mapped[str] = mapped_column(String(16), default="bill")
+    source: Mapped[str] = mapped_column(String(32), default="sina_bill")
+    fetched_at: Mapped[datetime] = mapped_column(default=localnow)
+
+
+class MarketBar1d(Base):
+    """Market-wide front-adjusted daily bars from Tencent (screening and the offline backtest only).
+
+    Kept apart from `bars` (Sina, watched symbols) so two adjustment methods never mix in one series.
+    volume in shares, amount in CNY, turnover in % of float shares.
+    """
+    __tablename__ = "market_bars_1d"
+    symbol: Mapped[str] = mapped_column(String(24), primary_key=True)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
+    open: Mapped[float] = mapped_column(Float)
+    high: Mapped[float] = mapped_column(Float)
+    low: Mapped[float] = mapped_column(Float)
+    close: Mapped[float] = mapped_column(Float)
+    volume: Mapped[float | None] = mapped_column(Float)
+    amount: Mapped[float | None] = mapped_column(Float)
+    turnover: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(32), default="tencent")

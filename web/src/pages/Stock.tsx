@@ -9,6 +9,7 @@ import Financials from "../components/Financials";
 import LhbTable from "../components/LhbTable";
 import AlertForm, { type AlertPreset } from "../components/AlertForm";
 import { Term } from "../components/Term";
+import Technicals from "../components/Technicals";
 
 const FREQS = [
   { f: "5m", label: "5分", cn: true },
@@ -175,7 +176,7 @@ export default function Stock() {
         </div>
       </section>
 
-      <section className="panel kline-panel">
+      <section className="panel kline-panel" id="kline-panel">
         <div className="chart-bar">
           <div className="seg">
             {FREQS.filter((f) => !f.cn || cn).map((f) => (
@@ -210,7 +211,16 @@ export default function Stock() {
         <div className="chart-note">
           {freq === "5m" ? "5 分钟线，交易时段每 5 分钟刷新" : <><Term k="fq">前复权</Term>；周 / 月 K 由日 K 聚合</>}，数据来自新浪财经。<Term k="kline">怎么看 K 线</Term>
         </div>
+        {moreInd && sub === "MACD" && (
+          <div className="chart-note macd-note">
+            MACD 副图：柱子在 0 轴上方是红柱、下方是绿柱，柱子变短说明 DIF 和 DEA 两条线在靠近；两条线是 DIF（快）和 DEA（慢）。参数 12、26、9，和常见看盘软件相同。<Term k="macd">详细说明</Term>
+          </div>
+        )}
       </section>
+
+      <Technicals symbol={canon} cn={cn} watched={watched}
+        onAlert={(p) => { setPreset(p); setAlerting(true); }}
+        onShowMacd={() => { setMoreInd(true); setSub("MACD"); document.getElementById("kline-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
 
       <section className="panel info-panel">
         <div className="tabs">

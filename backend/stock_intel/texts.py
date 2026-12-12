@@ -98,3 +98,28 @@ BANNED_WORDS = (
 )
 PREDICT_PATTERN = r"(将|会|有望|可能|预计)\S{0,4}(上涨|下跌|反弹|回落|走高|走低|上行|下行)"
 ADVICE_PATTERN = r"(可以|可|应该|应当|宜|不妨|最好|赶紧|及时)\S{0,3}(买|卖|持有|入手|离场|出手)"
+
+# ---------- technicals (technicals.py / indicators.py, 2026-12-12) ----------
+# Fact cards for the brief: numbers and phenomena only. The elder's rule wording lives in indicators.QUOTES and
+# is shown only as a quotation on the stock page; it never reaches the model.
+TECH_COLOR = {"red": "红柱", "green": "绿柱"}
+TECH_MACD_TEXT = "MACD 柱：{color}已连续 {days} 天，今天 {hist}，前一天 {prev}（{cmp}）"
+TECH_MACD_DETAIL = ("MACD(12,26,9)：DIF = 12日指数平均 − 26日指数平均，DEA = DIF 的 9日指数平均，柱 = 2×(DIF−DEA)。"
+                    "柱大于 0 显示为红柱，小于 0 显示为绿柱。柱的数值和股价高低有关，不同股票之间不能直接比较。")
+TECH_ACT_TEXT = ("近5日平均振幅 {amp5}%，是之前20日平均（{amp20}%）的 {ax} 倍；"
+                 "近5日平均成交量是之前20日平均的 {vx} 倍")
+TECH_ACT_DETAIL = ("振幅 =（最高价 − 最低价）÷ 前一天收盘价。两个倍数都是“最近 5 个交易日的平均 ÷ 再往前 20 个交易日的平均”。")
+TECH_TAIL_TEXT = "{date} 尾盘（{window}）{side} {amt}{ratio}"
+TECH_TAIL_DETAIL = ("按新浪成交明细推算：每条成交按主动买或主动卖归类，约 3 秒合并成一条，不是真实的单子大小；"
+                    "14:57 以后的收盘集合竞价没有买卖方向，不计入。"
+                    "这不是主力资金数据，和其他软件里的“主力净流入”口径不同，数字可能对不上。")
+TECH_TAIL_DETAIL_5M = ("没有拿到成交明细，只用 5 分钟线看尾盘半小时的成交额和价格变化（含收盘集合竞价）。"
+                       "分不出谁买谁卖，这不是主力资金数据。")
+TECH_TAIL_5M_TOTAL = "{date} 尾盘半小时（{window}）成交 {amt}"
+TECH_TAIL_5M_SHARE = "占全天 {share}%"
+TECH_TAIL_5M_PCT = "这半小时价格{dir} {pct}"
+TECH_TAIL_5M_TAG = "（量价近似，分不出买卖方，不是主力资金）"
+
+# ---------- rule alerts (alerts.evaluate_rules) ----------
+ALERT_RULE_TITLE = "{who}：{label}（你设的提醒）"
+ALERT_RULE_BODY = "{detail}。行情截至 {as_of}。这是按你设的条件检查的结果，不说明以后会涨还是会跌。"

@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "../App";
 import { briefFixture } from "./briefFixture";
+import { technicalsFixture } from "./technicalsFixture";
 import "../styles.css";
 
 const q = new URLSearchParams(location.search);
@@ -66,6 +67,8 @@ const routes: [RegExp, (m: RegExpMatchArray) => unknown][] = [
   [/^\/api\/securities\/([^/?]+)\/documents\?kind=brief/, () => briefFixture("brief")],
   [/^\/api\/securities\/([^/?]+)\/documents/, () => []],
   [/^\/api\/securities\/([^/?]+)\/lhb/, () => []],
+  // ?tfx=tech-short|tech-stale|tech-approx|tech-notail picks a technicals variant (default: tech)
+  [/^\/api\/securities\/([^/?]+)\/technicals/, () => technicalsFixture(q.get("tfx") ?? "tech")],
   [/^\/api\/securities\/([^/?]+)\/fundamentals/, () => ({ summary: [], tables: [], source: "" })],
   [/^\/api\/securities\/([^/?]+)$/, (m) => {
     const s = stocks.find((x) => x[0] === decodeURIComponent(m[1])) ?? stocks[3];

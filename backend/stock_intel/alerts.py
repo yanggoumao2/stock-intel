@@ -1,13 +1,18 @@
 """Alert rules and their evaluation (run by the worker after quote and announcement fetches)."""
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import market, texts
+from . import indicators, market, technicals, texts
 from .db import localnow
 from .models import AlertRule, Document, Notification, Security
 
 PRICE_KINDS = ("price_above", "price_below", "change_pct_above", "change_pct_below")
-KINDS = PRICE_KINDS + ("new_announcement",)
+# MACD / activity rule alerts (indicators.py); evaluated on daily bars, threshold unused
+RULE_KINDS = ("macd_green_shrink", "macd_red_shrink", "macd_red_long", "activity_up")
+NO_THRESHOLD_KINDS = ("new_announcement",) + RULE_KINDS
+KINDS = PRICE_KINDS + ("new_announcement",) + RULE_KINDS
 DOC_KINDS = ("announcement", "filing")  # CN announcements, US SEC filings
 
 
@@ -111,3 +116,42 @@ def evaluate_announcements(db: Session) -> int:
         r.last_doc_id = docs[-1].id
     db.commit()
     return n
+
+
+def evaluate_rules(db: Session, now: datetime | None = None) -> int:
+    """Fire enabled MACD/activity rule alerts whose rule state is "met" on the newest daily bar. At most once per
+    trading date (last_trade_date); nothing is evaluated on stale data (the newest bar is behind the calendar).
+    Run after the daily bars are stored (16:30 CN/HK job, 06:00 US job)."""
+    rules = list(db.scalars(select(AlertRule).where(AlertRule.enabled.is_(True), AlertRule.kind.in_(RULE_KINDS))))
+    if not rules:
+        return 0
+    kind_to_key = {v: k for k, v in indicators.ALERT_KIND.items() if v}
+    states: dict[str, tuple[str, dict] | None] = {}
+    n = 0
+    for r in rules:
+        if r.symbol not in states:
+            bars = technicals.daily_bars(db, r.symbol)
+            fresh = technicals.freshness(db, r.symbol, bars, now)
+            if not bars or fresh["stale"]:
+                states[r.symbol] = None
+            else:
+                states[r.symbol] = (fresh["as_of"], {s["key"]: s for s in indicators.rule_states(bars)})
+        got = states[r.symbol]
+        if got is None:
+            continue
+        as_of, by_key = got
+        st = by_key[kind_to_key[r.kind]]
+        if r.last_trade_date == as_of or st["status"] != "met":
+            continue
+        name = db.scalar(select(Security.name).where(Security.symbol == r.symbol)) or ""
+        who = f"{name} {r.symbol}".strip()
+        body = texts.ALERT_RULE_BODY.format(detail=st["detail"], as_of=as_of)
+        db.add(Notification(user_id=r.user_id, alert_id=r.id, symbol=r.symbol,
+                            title=texts.ALERT_RULE_TITLE.format(who=who, label=st["label"]),
+                            body=body + (f"。备注：{r.note}" if r.note else "")))
+        r.last_triggered_at = localnow()
+        r.last_trade_date = as_of
+        n += 1
+    db.commit()
+    return n
+

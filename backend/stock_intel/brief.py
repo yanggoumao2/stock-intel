@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import events, facts, symbols, texts
+from . import events, facts, symbols, technicals, texts
 from .config import get_settings
 from .finsummary import plain_facts, summary_lines
 from .models import Bar, Document, Security
@@ -445,7 +445,7 @@ def make_brief(db: Session, symbol: str, now: datetime | None = None) -> Documen
     stats = price_stats(inp.bars)
     if stats is None and not inp.docs and not fin_lines:
         return None
-    cards = fact_cards(inp)
+    cards = fact_cards(inp) + technicals.brief_cards(db, symbol)
     evs = select_events(inp)
     fresh = facts.freshness(inp.bars[-1].ts.date() if inp.bars else None,
                             [b.ts.date() for b in inp.bench_bars], inp.region, now)

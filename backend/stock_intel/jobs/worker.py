@@ -38,6 +38,8 @@ def build_scheduler() -> BlockingScheduler:
     # and Sina spot every 2 minutes while the CN or HK session is open
     s.add_job(tasks.job_index_daily, "interval", minutes=60, next_run_time=datetime.now(), id="index_daily")
     s.add_job(tasks.job_index_spot, "cron", day_of_week="mon-fri", hour="9-16", minute="*/2", id="index_spot")
+    # closing half hour of watched A-shares from the Sina trade list (after the close, before the 16:30 bars)
+    s.add_job(tasks.job_tail_flow, "cron", day_of_week="mon-fri", hour=15, minute=50, id="tail_flow")
     s.add_job(tasks.job_flash, "interval", minutes=5, id="flash")
     s.add_job(tasks.job_cn_notices, "interval", minutes=30, id="cn_notices")
     s.add_job(tasks.job_cn_news, "interval", minutes=30, id="cn_news")

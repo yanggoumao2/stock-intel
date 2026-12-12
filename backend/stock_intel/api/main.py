@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import alerts, auth, brief, finsummary, market, symbols, texts
+from .. import alerts, auth, brief, finsummary, market, symbols, technicals, texts
 from ..config import get_settings
 from ..db import db_ready, get_session, init_db
 from .account import client_ip as _client_ip, router as account_router, set_cookie as _set_cookie
@@ -129,6 +129,12 @@ def bars(raw: str, freq: str = "1d", start: datetime | None = None, limit: int =
         rows = list(db.scalars(stmt.order_by(Bar.ts.desc()).limit(limit)))[::-1]
         out = [[r.ts.isoformat(), r.open, r.high, r.low, r.close, r.volume] for r in rows]
     return {"symbol": sym, "freq": freq, "bars": out}
+
+
+@app.get("/api/securities/{raw}/technicals")
+def security_technicals(raw: str, _: User = Depends(auth.current_user), db: Session = Depends(get_session)):
+    """MACD, activity and tail facts plus the quoted rule states (computed from stored daily bars)."""
+    return technicals.technicals(db, _canonical(raw))
 
 
 @app.get("/api/securities/{raw}/documents")
@@ -391,7 +397,7 @@ def alert_list(user: User = Depends(auth.current_user), db: Session = Depends(ge
 @app.post("/api/alerts")
 def alert_create(body: AlertIn, user: User = Depends(auth.current_user), db: Session = Depends(get_session)):
     sym = _canonical(body.symbol)
-    threshold = None if body.kind == "new_announcement" else body.threshold
+    threshold = None if body.kind in alerts.NO_THRESHOLD_KINDS else body.threshold
     err = alerts.validate(body.kind, threshold)
     if err:
         raise HTTPException(400, err)
@@ -409,7 +415,7 @@ def alert_update(alert_id: int, body: AlertPatch, user: User = Depends(auth.curr
     sent = body.model_fields_set
     kind = body.kind if "kind" in sent and body.kind else r.kind
     threshold = body.threshold if "threshold" in sent else r.threshold
-    if kind == "new_announcement":
+    if kind in alerts.NO_THRESHOLD_KINDS:
         threshold = None
     err = alerts.validate(kind, threshold)
     if err:

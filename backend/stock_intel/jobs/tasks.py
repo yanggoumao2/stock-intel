@@ -5,14 +5,15 @@ import traceback
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from .. import alerts, brief, facts, ingest, market, symbols
+from .. import alerts, brief, facts, ingest, market, market_store, symbols
 from ..db import session_scope
 from ..models import Bar, FetchLog, Security, WatchItem
 from ..sources import akshare_src as aks
 from ..sources import fundamentals as fin
 from ..sources import sec
+from ..sources import sina_bill
 
 log = logging.getLogger("stock_intel.jobs")
 
@@ -72,6 +73,7 @@ def job_daily_bars(syms: list[str] | None = None, lookback_days: int = 10) -> No
 
         _record(f"daily_bars:{s}", "sina", run)
     job_alerts_price()
+    job_alerts_rules()
 
 
 def behind_symbols(region: str, now: datetime | None = None) -> list[str]:
@@ -142,13 +144,31 @@ def cn_trading_now(now: datetime | None = None) -> bool:
            (t >= datetime.strptime("13:00", "%H:%M").time() and t <= datetime.strptime("15:01", "%H:%M").time())
 
 
+MINUTE_KEEP_DAYS = 30  # the 5-minute reply reaches back ~40 sessions (datalen 1970); keep 30 calendar days
+MINUTE_MIN_DAYS = 25
+
+
+def minute_cutoff(symbol: str, today: date | None = None) -> datetime:
+    """Insert window for one 5-minute run: the full 30 days until this symbol holds >= 25 days of history
+    (one-off top-up for symbols that only kept 5 days before 2026-12), then just from the day before the
+    newest stored bar, so each 5-minute run upserts a day instead of a month."""
+    today = today or date.today()
+    start_of_today = datetime.combine(today, datetime.min.time())
+    full = start_of_today - timedelta(days=MINUTE_KEEP_DAYS)
+    with session_scope() as db:
+        first = db.scalar(select(func.min(Bar.ts)).where(Bar.symbol == symbol, Bar.freq == "5m"))
+        last = ingest.last_bar_ts(db, symbol, "5m")
+    if first is None or last is None or first > start_of_today - timedelta(days=MINUTE_MIN_DAYS):
+        return full
+    return max(full, datetime.combine(last.date() - timedelta(days=1), datetime.min.time()))
+
+
 def job_minute_cn() -> None:
     if not cn_trading_now():
         return
     for s in watched("CN"):
         def run(s=s):
-            today = datetime.combine(date.today(), datetime.min.time())
-            bars = [b for b in aks.fetch_minute_bars_cn(s, "5") if b.ts >= today - timedelta(days=5)]
+            bars = [b for b in aks.fetch_minute_bars_cn(s, "5") if b.ts >= minute_cutoff(s)]
             with session_scope() as db:
                 return ingest.upsert_bars(db, bars, "sina")
 
@@ -315,3 +335,39 @@ def job_alerts_announcements() -> None:
             return alerts.evaluate_announcements(db)
 
     _record("alerts:announcement", "local", run)
+
+
+# ---------- rules phase 1: closing half hour and rule alerts ----------
+TAIL_MAX_SYMBOLS = 50
+
+
+def tail_symbols() -> list[str]:
+    """Watched A-shares (SH/SZ/BJ), at most 50, in code order."""
+    return watched("CN")[:TAIL_MAX_SYMBOLS]
+
+
+def job_tail_flow(day: date | None = None) -> None:
+    """15:50 on weekdays: Sina trade list -> tail_flow for each watched A-share. One request per symbol in
+    the normal case; a failure is logged and not retried (the card falls back to the 5-minute estimate)."""
+    day = day or date.today()
+    if day.weekday() >= 5:
+        return
+    for s in tail_symbols():
+        def run(s=s):
+            rec = sina_bill.fetch_tail(s, day)
+            if rec is None:  # holiday, suspension or nothing served: store nothing
+                return 0
+            with session_scope() as db:
+                return market_store.upsert_tail(db, rec)
+
+        _record(f"tail_flow:{s}", "sina_bill", run)
+
+
+def job_alerts_rules() -> None:
+    """Rule alerts (MACD bars, activity) once the day's daily bars are stored; deduplicated per trading day
+    inside alerts.evaluate_rules."""
+    def run():
+        with session_scope() as db:
+            return alerts.evaluate_rules(db)
+
+    _record("alerts:rules", "local", run)

@@ -56,7 +56,8 @@ export type LhbRow = {
   net_buy: number | null; buy: number | null; sell: number | null; turnover_amount: number | null;
   url: string | null; extra: Record<string, unknown> | null; date?: string | null;
 };
-export type AlertKind = "price_above" | "price_below" | "change_pct_above" | "change_pct_below" | "new_announcement";
+export type AlertKind = "price_above" | "price_below" | "change_pct_above" | "change_pct_below" | "new_announcement"
+  | "macd_green_shrink" | "macd_red_shrink" | "macd_red_long" | "activity_up";
 export type AlertRule = {
   id: number; symbol: string; kind: AlertKind; threshold: number | null; enabled: boolean; note: string;
   created_at: string; last_triggered_at: string | null;
@@ -103,6 +104,7 @@ export const api = {
   docs: (s: string, kind?: string) =>
     req<Doc[]>("GET", `/api/securities/${encodeURIComponent(s)}/documents${kind ? `?kind=${kind}` : ""}`),
   fundamentals: (s: string) => req<Fundamentals>("GET", `/api/securities/${encodeURIComponent(s)}/fundamentals`),
+  technicals: (s: string) => req<unknown>("GET", `/api/securities/${encodeURIComponent(s)}/technicals`),
   regenerateBrief: (s: string) => req<Doc>("POST", `/api/securities/${encodeURIComponent(s)}/brief`),
   feed: (kind: "flash" | "lhb") => req<Doc[]>("GET", `/api/feed?kind=${kind}`),
   watchlist: () => req<WatchRow[]>("GET", "/api/watchlist"),
@@ -146,7 +148,15 @@ export const ALERT_KINDS: { kind: AlertKind; label: string; unit: string }[] = [
   { kind: "change_pct_above", label: "当天涨幅超过", unit: "%" },
   { kind: "change_pct_below", label: "当天跌幅超过", unit: "%" },
   { kind: "new_announcement", label: "有新公告", unit: "" },
+  { kind: "macd_green_shrink", label: "MACD 绿柱开始缩短", unit: "" },
+  { kind: "macd_red_shrink", label: "MACD 红柱开始缩短", unit: "" },
+  { kind: "macd_red_long", label: "MACD 红柱已连续较长", unit: "" },
+  { kind: "activity_up", label: "振幅和成交量同时放大", unit: "" },
 ];
+
+/** Kinds checked once per trading day after the daily bars arrive; they take no number from the user. */
+export const RULE_KINDS: AlertKind[] = ["macd_green_shrink", "macd_red_shrink", "macd_red_long", "activity_up"];
+export const needsThreshold = (k: AlertKind) => k !== "new_announcement" && !RULE_KINDS.includes(k);
 
 export function alertText(a: { kind: AlertKind; threshold: number | null }): string {
   return conditionText(a.kind, a.threshold);
