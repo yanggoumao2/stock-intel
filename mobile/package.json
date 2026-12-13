@@ -1,7 +1,7 @@
 {
   "name": "stock-intel-android",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "股票情报安卓外壳：加载自部署的 stock-intel 网站",
   "scripts": {
     "sync": "cap sync android"
