@@ -48,7 +48,7 @@ final class ServerAddress {
         String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
         String host = u.getHost();
         if (!(scheme.equals("http") || scheme.equals("https")) || host == null || host.isEmpty()) {
-            throw new Invalid("地址格式不对，应类似 https://stock.example.com");
+            throw new Invalid("地址格式错误");
         }
         if (u.getUserInfo() != null) throw new Invalid("地址里不能带用户名或密码");
         String path = u.getPath() == null ? "" : u.getPath();
@@ -56,7 +56,7 @@ final class ServerAddress {
         String port = u.getPort() == -1 ? "" : ":" + u.getPort();
         String out = scheme + "://" + host.toLowerCase() + port + path;
         if (scheme.equals("http") && !isPrivateHost(host)) {
-            throw new Invalid("公网地址必须用 https://；http 只允许局域网、本机或 Tailscale（100.64.x.x）地址");
+            throw new Invalid("公网地址须使用 https://");
         }
         return out;
     }
@@ -87,7 +87,7 @@ final class ServerAddress {
     /** Pair code from a link, or null if it has none; rejects malformed codes. */
     private static String checkCode(String c) throws Invalid {
         if (c == null || c.isEmpty()) return null;
-        if (!CODE.matcher(c).matches()) throw new Invalid("链接里的连接码不完整，请重新复制");
+        if (!CODE.matcher(c).matches()) throw new Invalid("连接码不完整");
         return c;
     }
 
@@ -145,8 +145,8 @@ final class ServerAddress {
             c.setReadTimeout(8000);
             c.setRequestProperty("Accept", "application/json");
             int code = c.getResponseCode();
-            if (code >= 500) throw new Invalid("服务器暂时离线（" + code + "），请稍后再试");
-            if (code != 200) throw new Invalid("这个地址不是股票情报服务器（HTTP " + code + "）");
+            if (code >= 500) throw new Invalid("服务器暂时不可用（" + code + "）");
+            if (code != 200) throw new Invalid("不是股票情报服务器（HTTP " + code + "）");
             InputStream in = c.getInputStream();
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
             byte[] chunk = new byte[4096];
@@ -154,16 +154,16 @@ final class ServerAddress {
             while ((n = in.read(chunk)) != -1 && buf.size() < 256 * 1024) buf.write(chunk, 0, n);
             JSONObject info = new JSONObject(buf.toString("UTF-8"));
             if (!"stock-intel".equals(info.optString("app"))) {
-                throw new Invalid("这个地址不是股票情报服务器");
+                throw new Invalid("不是股票情报服务器");
             }
         } catch (Invalid e) {
             throw e;
         } catch (javax.net.ssl.SSLException e) {
-            throw new Invalid("https 证书无效，连不上（不支持自签证书）");
+            throw new Invalid("证书无效，已停止连接");
         } catch (org.json.JSONException e) {
-            throw new Invalid("这个地址不是股票情报服务器");
+            throw new Invalid("不是股票情报服务器");
         } catch (Exception e) {
-            throw new Invalid("连不上这个地址，请确认手机能访问它、服务器正在运行");
+            throw new Invalid("连接失败，请检查服务器地址");
         } finally {
             if (c != null) c.disconnect();
         }

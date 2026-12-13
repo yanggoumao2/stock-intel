@@ -23,14 +23,14 @@ main{max-width:460px;margin:0 auto;padding:48px 20px}
 <main>
   <div class="brand"><b>股票情报</b> <small>STOCK INTEL // TERMINAL</small></div>
   <h1 id="title">连接手机</h1>
-  <p class="notice" id="wechat" hidden>微信里不能打开 App 或下载安装包。请点右上角 <b>···</b>，选择“在浏览器打开”。</p>
-  <p class="hint" id="lead">选择一种方式继续：</p>
+  <p class="notice" id="wechat" hidden>微信内无法打开，请点右上角 <b>···</b> 选择“在浏览器打开”。</p>
+  <p class="hint" id="lead">选择方式：</p>
   <a class="btn primary" id="open" href="#">打开 App</a>
   <a class="btn" id="get" href="/download">还没装 App？下载安卓 App</a>
   <button class="btn" id="web" type="button">直接在浏览器里用</button>
-  <p class="hint" id="alt" hidden>点了没反应？可能没装 App，或者浏览器拦截了。可以先下载安装，再回来扫一次码。</p>
+  <p class="hint" id="alt" hidden>未打开？请先下载安装 App，再扫码。</p>
   <p class="err" id="err" role="alert"></p>
-  <p class="muted" id="foot">苹果手机、鸿蒙 NEXT 手机装不了安卓 App，请选“直接在浏览器里用”。</p>
+  <p class="muted" id="foot">iPhone、鸿蒙 NEXT 请用浏览器。</p>
 </main>
 <script>
 (function () {
@@ -70,8 +70,8 @@ main{max-width:460px;margin:0 auto;padding:48px 20px}
     $('title').textContent = '用手机登录';
     $('open').textContent = '打开 App 并登录';
     $('web').textContent = '直接在浏览器里登录';
-    $('foot').textContent = '苹果手机、鸿蒙 NEXT 手机装不了安卓 App，请选“直接在浏览器里登录”。';
-    $('lead').textContent = '这是电脑上“连接手机”生成的一次性登录码，5 分钟内有效，只能用一次。';
+    $('foot').textContent = 'iPhone、鸿蒙 NEXT 请用浏览器登录。';
+    $('lead').textContent = '一次性登录码，5 分钟内有效。';
   }
   var q = 's=' + encodeURIComponent(location.origin) + (code ? '&c=' + encodeURIComponent(code) : '');
   var scheme = 'stockintel://pair?' + q;

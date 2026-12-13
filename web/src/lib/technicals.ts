@@ -23,7 +23,7 @@ export type Technicals = {
   tail: Tail | null;
 };
 
-export const ORIGIN = "长辈转述的看盘规则（个人经验，未经验证）";
+export const ORIGIN = "规则";
 const STATUSES: RuleStatus[] = ["met", "not_met", "insufficient", "pending"];
 const ALERTS: AlertKind[] = ["macd_green_shrink", "macd_red_shrink", "macd_red_long", "activity_up"];
 
@@ -72,7 +72,7 @@ export function parseTechnicals(raw: unknown): Technicals | null {
 }
 
 export const STATUS_TEXT: Record<RuleStatus, string> = {
-  met: "现在满足", not_met: "现在不满足", insufficient: "数据不足", pending: "待确认",
+  met: "满足", not_met: "不满足", insufficient: "数据不足", pending: "未启用",
 };
 
 /** Yuan amount in 万/亿 with an explicit sign word, so colour is never the only cue. */

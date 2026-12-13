@@ -14,7 +14,7 @@ export function technicalsFixture(variant = "tech"): Record<string, unknown> {
   const ins = (k: string) => (short ? "insufficient" : k);
   const base = {
     symbol: "600519.SH", as_of: "2026-12-11", stale: variant === "tech-stale", bars_used: short ? 64 : 640,
-    source: "新浪日线（前复权）", origin: "长辈转述的看盘规则（个人经验，未经验证）",
+    source: "新浪日线（前复权）", origin: "规则",
     macd: short ? null : { dif: 1.23, dea: 1.1, hist: 0.26, hist_prev: 0.31, streak: { color: "red", days: 5 } },
     rules: [
       { key: "green_shrink", label: "绿柱开始缩短", status: ins("not_met"), detail: short ? SHORT : "现在是红柱，不适用",
@@ -37,19 +37,19 @@ export function technicalsFixture(variant = "tech"): Record<string, unknown> {
         quote: QUOTES.activity, alert_kind: "activity_up",
         values: short ? {} : { amp_ratio_5_20: 1.59, vol_ratio_5_20: 1.7, days_in_row: 2 },
         params: { act_recent: 5, act_base: 20, amp_ratio: 1.5, vol_ratio: 1.5, act_max_days: 3 } },
-      { key: "first_red_lt10", label: "“一红指标小于10”（含义待长辈确认）", status: "pending",
-        detail: "原话里的“指标小于10”指哪个数还没问清楚，暂不检查", formula: "待长辈确认后再定。",
+      { key: "first_red_lt10", label: "一红指标小于10", status: "pending",
+        detail: "", formula: "",
         quote: QUOTES.lt10, alert_kind: null, values: {}, params: {} },
     ],
     activity: short ? { amp_5d_avg: 5.1, amp_20d_avg: null, amp_ratio_5_20: null, vol_ratio_5_20: null, amp_ge7_days_5: 2, turnover_5d_avg: null }
       : { amp_5d_avg: 5.1, amp_20d_avg: 3.2, amp_ratio_5_20: 1.59, vol_ratio_5_20: 1.7, amp_ge7_days_5: 2, turnover_5d_avg: null },
     tail: { date: "2026-12-11", window: "14:30-14:57", method: "bill", net_active: 12345678.0, net_ratio: 0.12,
       net_active_big: -2345678.0, big_threshold: 200000, buy: 57600000, sell: 45254322, total: 102854322, auction_amt: 31200000,
-      note: "按新浪成交明细的买卖方向推算，约 3 秒合并一条，不是主力资金；14:57 以后的收盘集合竞价没有买卖方向，不计入" } as Record<string, unknown> | null,
+      note: "按新浪成交明细统计，不含收盘集合竞价" } as Record<string, unknown> | null,
   };
   if (variant === "tech-approx") base.tail = { date: "2026-12-11", window: "14:30-15:00", method: "5m_approx", net_active: null, net_ratio: null,
     net_active_big: null, big_threshold: null, buy: null, sell: null, total: 123400000, auction_amt: null, share_of_day: 0.18, price_change_pct: 1.2,
-    note: "当天没有成交明细，只能用 5 分钟线看尾盘半小时的成交额和涨跌，分不出主动买卖，所以不给买卖差；不是主力资金" };
+    note: "按 5 分钟线估算，无买卖方向" };
   if (variant === "tech-notail") base.tail = null;
   return base;
 }

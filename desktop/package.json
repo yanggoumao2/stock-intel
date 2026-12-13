@@ -2,7 +2,7 @@
   "name": "stock-intel-desktop",
   "productName": "股票情报",
   "version": "0.1.0",
-  "description": "股票情报 Windows 电脑版（外壳：直接打开你填写的服务器网站）",
+  "description": "股票情报 Windows 电脑版",
   "main": "src/main.js",
   "private": true,
   "license": "UNLICENSED",

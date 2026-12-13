@@ -79,7 +79,7 @@ function InvitesPanel({ reloadKey }: { reloadKey: number }) {
   return (
     <Panel title="已发出的邀请码" en="INVITES" className="admin-acct" flush extra={<button className="ghost" onClick={load}>刷新</button>}>
       {err && <p className="error small" style={{ padding: "0 var(--s4)" }}>⚠ {err}</p>}
-      <Async data={rows} empty="还没有发过邀请码">
+      <Async data={rows} empty="暂无邀请码">
         {(list) => (
           <div className="tbl-wrap scroll">
             <table className="tbl">

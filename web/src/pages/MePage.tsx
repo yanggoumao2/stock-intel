@@ -34,9 +34,7 @@ export default function MePage() {
       </Panel>
       <Panel title="修改密码" en="PASSWORD"
         extra={<button className="ghost" onClick={() => setPwOpen(!pwOpen)} aria-expanded={pwOpen}>{pwOpen ? "收起" : "展开"}</button>}>
-        {pwOpen
-          ? <ChangePassword onDone={() => setDevKey((k) => k + 1)} />
-          : <div className="small muted">改密码后，除本机以外的设备都会退出登录。</div>}
+        {pwOpen && <ChangePassword onDone={() => setDevKey((k) => k + 1)} />}
       </Panel>
       <Panel title="显示" en="DISPLAY">
         <FxToggle />
@@ -44,7 +42,7 @@ export default function MePage() {
       <Panel flush>
         <button className="list-link" onClick={logout} style={{ color: "var(--danger)" }}><span className="row"><Icon name="logout" />退出登录</span></button>
       </Panel>
-      <p className="disclaimer" style={{ textAlign: "center" }}>数据来自公开渠道，AI 内容仅供参考，不构成投资建议。</p>
+      <p className="disclaimer" style={{ textAlign: "center" }}>数据仅供参考，不构成投资建议。</p>
     </div>
   );
 }

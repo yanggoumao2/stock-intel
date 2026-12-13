@@ -56,7 +56,7 @@ function Rail({ quotes, watch }: { quotes: WatchQuote[] | null; watch: WatchRow[
   return (
     <aside className="rail">
       <div className="rail-h"><h3>自选 · {watch.length}</h3><Link to="/watch" className="xs">全部 ›</Link></div>
-      {rows.length === 0 && <div className="empty">搜索股票后点“加自选”</div>}
+      {rows.length === 0 && <div className="empty">暂无自选</div>}
       {rows.map((r) => (
         <Link key={r.symbol} to={`/s/${r.symbol}`} className={`rail-row ${loc.pathname === `/s/${r.symbol}` ? "active" : ""}`}>
           <div style={{ minWidth: 0 }}>

@@ -36,7 +36,6 @@ export default function Login({ onDone }: { onDone: (m: Me) => void }) {
             <div className="xs muted" style={{ marginTop: 6 }}>A 股 · 港股 · 美股 情报终端</div>
           </div>
         </div>
-        <div className="sub">{mode === "login" ? "仅限受邀用户登录。" : "使用邀请码注册新账号。"}</div>
         {mode === "register" && (
           <label className="field">邀请码<input className="mono" value={invite} onChange={(e) => setInvite(e.target.value)} required autoComplete="off" /></label>
         )}
@@ -48,7 +47,7 @@ export default function Login({ onDone }: { onDone: (m: Me) => void }) {
         {err && <div className="error small" role="alert">⚠ {err}</div>}
         <button className="primary" disabled={busy}>{busy ? "请稍候…" : mode === "login" ? "登录" : "注册并登录"}</button>
         <div className="foot">
-          <span>仅限受邀 · INVITE ONLY</span>
+          <span>仅限受邀</span>
           <button type="button" className="link small" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); }}>
             {mode === "login" ? "有邀请码？注册" : "已有账号？登录"}
           </button>

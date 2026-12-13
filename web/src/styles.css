@@ -432,7 +432,6 @@ button.watching { color: var(--amber); border-color: rgba(240, 180, 76, .4); }
 .kline .legend b { font-weight: 500; }
 .kline .legend.top { top: 6px; }
 .kline .empty { height: 440px; }
-.chart-note { padding: 6px var(--s3); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--dim); }
 
 .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; padding: 0 var(--s2); }
 .tabs::-webkit-scrollbar { display: none; }
@@ -557,7 +556,6 @@ details summary { cursor: pointer; }
 .login .brand { flex-direction: column; align-items: flex-start; gap: 14px; }
 .login .brand-mark { width: 40px; height: 40px; }
 .login h1 { font-size: 22px; }
-.login .sub { color: var(--muted); font-size: var(--fs-sm); margin-top: -8px; }
 .login input { height: 40px; font-size: 14px; }
 .login button.primary { height: 40px; justify-content: center; font-size: 14px; }
 .login .foot { display: flex; justify-content: space-between; align-items: center; font: var(--fs-xs) var(--mono); color: var(--dim); border-top: 1px solid var(--line); padding-top: 12px; }

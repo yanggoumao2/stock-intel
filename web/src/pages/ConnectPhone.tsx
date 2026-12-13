@@ -136,17 +136,15 @@ export default function ConnectPhone() {
   return (
     <div className="page connect-page">
       <div className="page-h"><h1>连接手机</h1></div>
-      <Panel title="手机要能访问的地址">
+      <Panel title="访问地址">
         {addrs.length === 0 ? (
           <div className="note info">
-            <span className="mark">ⓘ</span> 还没有手机能访问的地址。现在是用本机地址打开的，手机连不上。
-            请在服务器配置里填写 <code className="code">STOCK_INTEL_PUBLIC_URLS</code>（Tailscale 或公网 https 地址），
-            或者用手机能打开的地址重新进入这一页。
-            {infoErr && <div className="xs muted">（读取服务器信息失败：{infoErr}）</div>}
+            <span className="mark">ⓘ</span> 未配置手机可访问的地址（<code className="code">STOCK_INTEL_PUBLIC_URLS</code>）
+            {infoErr && <div className="xs muted">加载失败：{infoErr}</div>}
           </div>
         ) : (
           <>
-            <select className="addr-select mono" value={sel} aria-label="手机要能访问的地址"
+            <select className="addr-select mono" value={sel} aria-label="访问地址"
               onChange={(e) => { discard(true); setSel(e.target.value); }}>
               {addrs.map((a) => <option key={a.url} value={a.url}>{ADDR_TEXT[a.cls].mark} {a.url}</option>)}
             </select>
@@ -158,15 +156,15 @@ export default function ConnectPhone() {
             <label className={`pair-opt ${codeAllowed ? "" : "disabled"}`}>
               <input type="checkbox" checked={codeMode} disabled={!codeAllowed}
                 onChange={(e) => { discard(true); setWithCode(e.target.checked); }} />
-              同时让手机免输密码登录
-              {!codeAllowed && <span className="muted small"> · 明文地址不安全，只能在手机上手动登录</span>}
+              免密码登录
+              {!codeAllowed && <span className="muted small"> · 仅支持 https 地址</span>}
             </label>
           </>
         )}
       </Panel>
 
       {addr && (
-        <Panel title="用手机扫这个码">
+        <Panel title="扫码连接">
           <div className="qr-area">
             <div className={`qr-frame ${blurred ? "blurred" : ""}`}>
               <i className="qr-corner tl" /><i className="qr-corner tr" /><i className="qr-corner bl" /><i className="qr-corner br" />
@@ -193,7 +191,7 @@ export default function ConnectPhone() {
                     </div>
                   )}
                   {(phase === "live" || phase === "creating") && (
-                    <div className="note warn"><span className="mark">⚠</span> 这个二维码等于你账号的临时钥匙，不要截图或发给别人。</div>
+                    <div className="note warn"><span className="mark">⚠</span> 请勿截图或转发</div>
                   )}
                   <div className="pair-status mono small" role="status">
                     {phase === "live" && <span className="cursor">等待手机扫码</span>}
@@ -206,7 +204,7 @@ export default function ConnectPhone() {
                   {phase === "used" && (
                     confirmRevoke ? (
                       <div className="confirm-row">
-                        <span className="small">撤销后那台手机会立刻退出登录。</span>
+                        <span className="small">撤销后该手机将退出登录</span>
                         <button onClick={revoke}>确定撤销</button>
                         <button className="ghost" onClick={() => setConfirmRevoke(false)}>取消</button>
                       </div>
@@ -221,8 +219,7 @@ export default function ConnectPhone() {
                 </>
               ) : (
                 <div className="small muted">
-                  用手机相机或微信扫一扫，打开后按页面提示安装 App 或直接在浏览器里用，然后输入用户名和密码登录。
-                  <div className="mono xs" style={{ marginTop: 8, wordBreak: "break-all" }}>{qrText}</div>
+                  <div className="mono xs" style={{ wordBreak: "break-all" }}>{qrText}</div>
                 </div>
               )}
               {err && <div className="error small" role="alert">⚠ {err}</div>}

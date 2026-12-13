@@ -182,7 +182,7 @@ def test_tail_fact_from_bill_row_is_idempotent_and_wordsafe(db):
     assert f["net_active_big"] == 200.0 and f["big_threshold"] == 200000
     for note in (tail.NOTE_BILL, tail.NOTE_5M):
         assert not [w for w in texts.BANNED_WORDS if w in note], note
-        assert "不是主力资金" in note
+        assert "主力" not in note and len(note) <= 30
 
 
 def put5m(day, closes, sym="600519.SH"):

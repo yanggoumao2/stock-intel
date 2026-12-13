@@ -36,12 +36,12 @@ function checkServerUrl(raw) {
     s = (host && isPrivateHost(host) ? "http://" : "https://") + s;
   }
   let u;
-  try { u = new URL(s); } catch { return { ok: false, error: "地址格式不对，应类似 https://example.com 或 http://127.0.0.1:8600" }; }
-  if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, error: "地址必须以 http:// 或 https:// 开头" };
-  if (u.username || u.password) return { ok: false, error: "地址里不能带用户名或密码" };
-  if (!u.hostname) return { ok: false, error: "地址里缺少主机名" };
+  try { u = new URL(s); } catch { return { ok: false, error: "地址格式错误" }; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, error: "地址须以 http:// 或 https:// 开头" };
+  if (u.username || u.password) return { ok: false, error: "地址不能包含用户名或密码" };
+  if (!u.hostname) return { ok: false, error: "地址缺少主机名" };
   if (u.protocol === "http:" && !isPrivateHost(u.hostname)) {
-    return { ok: false, error: "公网地址必须用 https://（http 只允许本机、家里局域网或 Tailscale 地址）" };
+    return { ok: false, error: "公网地址须使用 https://" };
   }
   return { ok: true, origin: u.origin, insecure: u.protocol === "http:" };
 }

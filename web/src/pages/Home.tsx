@@ -92,7 +92,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
             flush
             extra={
               <>
-                <span className="dim xs mono hide-m">{watch.length} 只 · 每分钟刷新</span>
+                <span className="dim xs mono hide-m">{watch.length} 只</span>
                 <div className="seg">
                   <button className={view === "table" ? "on" : ""} onClick={() => setView("table")}>列表</button>
                   <button className={view === "heat" ? "on" : ""} onClick={() => setView("heat")}>热力图</button>
@@ -100,7 +100,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
               </>
             }
           >
-            {watch.length === 0 ? <Empty text="还没有自选股：在顶部搜索股票，进入详情页点“加自选”" /> :
+            {watch.length === 0 ? <Empty text="暂无自选，可在顶部搜索添加" /> :
               quotes === null ? <Loading /> :
               view === "heat" ? (rows.some((r) => r.change_pct != null) ? <Heatmap rows={rows} /> : <Empty text="暂无行情数据" />) :
               <QuoteTable rows={rows} compact />}
@@ -114,7 +114,7 @@ export default function Home({ overview }: { overview: Overview | null }) {
             )}
           </Panel>
         </div>
-        <Panel title="财经快讯" en="FLASH" flush extra={<span className="dim xs mono">财联社 · 5 分钟</span>}>
+        <Panel title="财经快讯" en="FLASH" flush>
           <FlashFeed />
         </Panel>
       </div>

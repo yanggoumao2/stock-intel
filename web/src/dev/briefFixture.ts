@@ -21,7 +21,7 @@ const structured = {
       detail: "近20个交易日涨跌幅 −8.2%，沪深300 同期 −2.8%，差 −5.4 个百分点；差值超过 ±5 个百分点才算强或弱。" },
     { key: "volume", text: "今天成交量是近20日平均的 0.6 倍（比平时少）", value: 0.6, band: "low", term: "volume",
       detail: "今日成交量 ÷ 前20个交易日平均成交量 = 0.6；分档：<0.5 / 0.5–0.7 / 0.7–1.3 / 1.3–2 / ≥2。" },
-    { key: "range_60d", text: "股价位于近3个月区间的 18% 处（0% 为最低，100% 为最高）", value: 0.18, band: "low", term: "range_60d",
+    { key: "range_60d", text: "股价位于近3个月区间的 18% 处", value: 0.18, band: "low", term: "range_60d",
       detail: "近60个交易日最低 12.30、最高 15.80，现价 12.93：(12.93 − 12.30) ÷ (15.80 − 12.30) ≈ 18%。" },
     { key: "valuation", text: "市盈率高于过去5年中 62% 的交易日", value: 0.62, band: "normal", term: "valuation",
       detail: "市盈率（TTM）在过去5年日数据中的百分位。" },

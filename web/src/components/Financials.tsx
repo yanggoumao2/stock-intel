@@ -10,7 +10,7 @@ export default function Financials({ symbol }: { symbol: string }) {
   }, [symbol]);
 
   if (!data) return <Loading />;
-  if (data.tables.length === 0) return <Empty text="暂无财务数据（加入自选后约一分钟内抓取）" />;
+  if (data.tables.length === 0) return <Empty />;
   return (
     <div className="fin">
       {data.summary.map((l, i) => <p key={i} className="fin-summary">{l}</p>)}
@@ -30,7 +30,7 @@ export default function Financials({ symbol }: { symbol: string }) {
           </table></div>
         </div>
       ))}
-      <p className="disclaimer">数据来源：{data.source}。同比由本站程序计算；上年同期为亏损时不计算同比。</p>
+      <p className="disclaimer">数据来源：{data.source}</p>
     </div>
   );
 }

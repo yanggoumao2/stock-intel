@@ -69,7 +69,7 @@ export function splitFacts(facts: Fact[]): { main: Fact[]; more: Fact[] } {
 }
 
 export function tagLabel(tag: EventTag): string {
-  return tag === "good" ? "通常被视为利好" : tag === "bad" ? "通常被视为利空" : "未分类";
+  return tag === "good" ? "利好" : tag === "bad" ? "利空" : "未分类";
 }
 
 export function shortDate(d: string | null | undefined): string {

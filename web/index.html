@@ -33,7 +33,7 @@
           var d = document.createElement('div');
           d.setAttribute('style', 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#3b0d0d;color:#fecaca;' +
             'font:12px/1.5 monospace;padding:12px;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto');
-          d.textContent = '页面出错（请截图发给管理员）\n' + msg + '\n\n' + navigator.userAgent;
+          d.textContent = '页面出错\n' + msg + '\n\n' + navigator.userAgent;
           (document.body || document.documentElement).appendChild(d);
         }
         window.addEventListener('error', function (e) {
@@ -44,7 +44,7 @@
         window.addEventListener('unhandledrejection', function (e) {
           var r = e.reason; show('Promise: ' + (r && (r.stack || r.message) || r));
         });
-        setTimeout(function () { if (document.getElementById('boot')) show('20 秒仍未加载完成（网络太慢或浏览器内核不兼容）'); }, 20000);
+        setTimeout(function () { if (document.getElementById('boot')) show('加载超时'); }, 20000);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

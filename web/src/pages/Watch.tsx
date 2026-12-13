@@ -22,7 +22,7 @@ export default function Watch() {
         </div>
       </div>
       <Panel flush>
-        {watch.length === 0 ? <Empty text="还没有自选股：搜索股票，进入详情页点“加自选”" /> :
+        {watch.length === 0 ? <Empty text="暂无自选，可在顶部搜索添加" /> :
           quotes === null ? <Loading /> :
           view === "heat" ? (rows.some((r) => r.change_pct != null) ? <Heatmap rows={rows} /> : <Empty text="暂无行情数据" />) :
           <QuoteTable rows={rows} />}

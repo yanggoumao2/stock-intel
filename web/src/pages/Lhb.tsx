@@ -30,7 +30,6 @@ export default function Lhb() {
     <div className="page">
       <div className="page-h">
         <h1>龙虎榜</h1>
-        <span className="sub">东方财富 · 交易日 18:30 后更新</span>
         {dates && dates.length > 0 && (
           <select value={date} onChange={(e) => setDate(e.target.value)} style={{ width: "auto", marginLeft: "auto" }} className="mono">
             {dates.map((d) => <option key={d} value={d}>{d}</option>)}

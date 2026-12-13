@@ -133,7 +133,7 @@ def bars(raw: str, freq: str = "1d", start: datetime | None = None, limit: int =
 
 @app.get("/api/securities/{raw}/technicals")
 def security_technicals(raw: str, _: User = Depends(auth.current_user), db: Session = Depends(get_session)):
-    """MACD, activity and tail facts plus the quoted rule states (computed from stored daily bars)."""
+    """MACD, activity and tail facts plus the custom rule states (computed from stored daily bars)."""
     return technicals.technicals(db, _canonical(raw))
 
 

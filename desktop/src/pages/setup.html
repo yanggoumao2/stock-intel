@@ -14,8 +14,7 @@
     <form id="f" novalidate>
       <label for="url" class="hint">服务器地址</label>
       <input id="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required>
-      <p class="hint">不知道填什么？向给你软件的人要这个地址。</p>
-      <p class="warn-bar" id="insecure" hidden>⚠ 未加密连接，仅限本机、家里局域网或 Tailscale 地址使用。</p>
+      <p class="warn-bar" id="insecure" hidden>⚠ 未加密连接，仅限本机 / 局域网 / Tailscale</p>
       <ul class="recent" id="recent" hidden></ul>
       <div class="row">
         <button type="submit" id="go">连 接</button>
@@ -25,7 +24,7 @@
     <p class="status" id="status" aria-live="polite"></p>
     <details class="more" id="more" hidden><summary>详细信息</summary><code id="detail"></code></details>
   </section>
-  <p class="foot">地址只保存在这台电脑上。电脑版只是外壳，登录和数据都来自你填写的服务器。<span id="ver"></span></p>
+  <p class="foot"><span id="ver"></span></p>
 </main>
 <script src="setup.js"></script>
 </body>

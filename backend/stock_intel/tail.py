@@ -14,10 +14,8 @@ from sqlalchemy.orm import Session
 from .models import Bar, TailFlow
 from .sources.sina_bill import BIG_THRESHOLD
 
-NOTE_BILL = ("按新浪成交明细的买卖方向推算，约 3 秒合并一条，不是主力资金；"
-             "14:57 以后的收盘集合竞价没有买卖方向，不计入")
-NOTE_5M = ("当天没有成交明细，只能用 5 分钟线看尾盘半小时的成交额和涨跌，"
-           "分不出主动买卖，所以不给买卖差；不是主力资金")
+NOTE_BILL = "按新浪成交明细统计，不含收盘集合竞价"
+NOTE_5M = "按 5 分钟线估算，无买卖方向"
 WINDOW_5M = "14:30-15:00"
 
 

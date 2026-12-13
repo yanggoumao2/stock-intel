@@ -210,7 +210,7 @@ function createWindow() {
     e.preventDefault();
     win.hide();
     if (!store.get("closeHintShown") && tray) {
-      tray.displayBalloon({ iconType: "info", title: "股票情报仍在后台运行", content: "提醒会照常弹出。要完全退出，请右键托盘图标选“退出”。" });
+      tray.displayBalloon({ iconType: "info", title: "股票情报已最小化到托盘", content: "右键托盘图标可退出" });
       store.set("closeHintShown", true);
     }
   });
@@ -317,7 +317,7 @@ function noteServerInfo(base, info) {
   updateInfo = { current: VERSION, latest: String(d.version), url, newer };
   if (newer && store.get("updateNotified") !== d.version) {
     store.set("updateNotified", d.version);
-    showNote("电脑版有新版本", `新版本 ${d.version}（当前 ${VERSION}）。点这里打开下载页，下载后直接安装即可覆盖旧版。`,
+    showNote("电脑版有新版本", `${d.version}（当前 ${VERSION}），点击下载`,
       () => url && openExternalSafe(url));
   }
   refreshTray();
@@ -333,7 +333,7 @@ async function checkUpdate() {
 function trayTip() {
   const { state, unread } = alertState;
   if (state === "loggedOut") return "股票情报 · 未登录";
-  if (state === "offline") return "股票情报 · 暂时连不上服务器";
+  if (state === "offline") return "股票情报 · 连接失败";
   return unread > 0 ? `股票情报 · ${unread} 条未读提醒` : "股票情报";
 }
 
@@ -358,7 +358,7 @@ function refreshTray() {
   const template = [
     { label: "打开股票情报", click: () => showWindow() },
     ...(unread > 0 ? [{ label: `查看 ${unread} 条未读提醒`, click: () => navigate("/alerts") }] : []),
-    ...(alertState.state === "loggedOut" ? [{ label: "未登录（打开后登录）", click: () => navigate("/") }] : []),
+    ...(alertState.state === "loggedOut" ? [{ label: "未登录", click: () => navigate("/") }] : []),
     ...(updateInfo?.newer && updateInfo.url ? [{ label: `下载新版本 ${updateInfo.latest}`, click: () => openExternalSafe(updateInfo.url) }] : []),
     { type: "separator" },
     { label: "连接手机…", enabled: Boolean(cur), click: () => navigate("/connect-phone") },
@@ -367,7 +367,7 @@ function refreshTray() {
       submenu: [...servers, ...(servers.length ? [{ type: "separator" }] : []),
         { label: "添加或修改服务器…", click: () => { showWindow(); showSetup(); } }],
     },
-    { label: "开机时启动（只在托盘）", type: "checkbox", checked: autoStart, click: (item) => setAutoStart(item.checked) },
+    { label: "开机启动", type: "checkbox", checked: autoStart, click: (item) => setAutoStart(item.checked) },
     { label: "关于", click: (_i, _w, ev) => about(ev && ev.shiftKey) },
     { type: "separator" },
     { label: "退出", click: () => { quitting = true; app.quit(); } },
@@ -386,8 +386,8 @@ function about(withDevTools) {
   dialog.showMessageBox({
     type: "info", title: "关于股票情报", buttons: ["好"],
     message: `股票情报 电脑版 ${VERSION}`,
-    detail: `服务器：${cur || "未设置"}\n\n电脑版只是外壳：界面、登录和数据都来自上面的服务器，网站更新后不需要重装。`
-      + (updateInfo?.newer ? `\n\n有新版本 ${updateInfo.latest}，可在托盘菜单里下载。` : ""),
+    detail: `服务器：${cur || "未设置"}`
+      + (updateInfo?.newer ? `\n新版本：${updateInfo.latest}` : ""),
   });
 }
 

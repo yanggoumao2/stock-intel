@@ -162,8 +162,10 @@ def test_program_text_has_no_banned_words_quotes_carry_origin():
                 assert not bad, (s["key"], txt, bad)
             seen += 1
     assert seen > 100
-    assert ind.ORIGIN == "长辈转述的看盘规则（个人经验，未经验证）"
-    assert "卖" in ind.QUOTES["red_long"]  # the elder's words stay intact, but only in the quote field
+    assert ind.ORIGIN == "自定义规则"
+    neutral = [ind.ORIGIN, *ind.QUOTES.values(), *ind.LABELS.values()]
+    for w in ("长辈", "个人经验", "未经验证", "确认", "买", "卖"):
+        assert not [t for t in neutral if w in t], w
 
 
 # ---------------- API + alerts + brief (sqlite, no network) ----------------
@@ -235,7 +237,7 @@ def test_rule_alert_fires_once_per_trading_day_and_skips_stale(client):
         assert alerts.evaluate_rules(s, now=now) == 1
         assert alerts.evaluate_rules(s, now=now) == 0  # same trading date: once only
         n = s.query(Notification).one()
-        assert "绿柱开始缩短" in n.title and "你设的提醒" in n.title
+        assert n.title == "600519.SH：绿柱开始缩短" and "不说明以后" not in n.body
         assert not [w for w in texts.BANNED_WORDS if w in n.title + n.body]
 
     # data a week behind the calendar: nothing is evaluated
@@ -271,14 +273,14 @@ def test_tail_card_texts():
               "share_of_day": 0.18, "price_change_pct": -1.25, "note": ""}
     a = technicals.tail_card(approx)
     assert a["text"] == ("2026-12-11 尾盘半小时（14:30-15:00）成交 3.20 亿元，占全天 18%，这半小时价格跌了 1.25%"
-                         "（量价近似，分不出买卖方，不是主力资金）"), a["text"]
+                         "（5分钟线估算）"), a["text"]
     assert a["band"] == "approx" and "主动买" not in a["text"]
     assert technicals.tail_card(approx | {"total": None}) is None
     only_total = technicals.tail_card(approx | {"share_of_day": None, "price_change_pct": None})
-    assert "占全天" not in only_total["text"] and "不是主力资金" in only_total["text"]
+    assert "占全天" not in only_total["text"] and only_total["text"].endswith("（5分钟线估算）")
     assert "14:30-14:57" in technicals.tail_card(t | {"window": "14:30-14:57"})["text"]
     for c in (technicals.tail_card(t), a):
-        assert "不是主力资金" in c["detail"]
+        assert "主力" not in c["text"] + c["detail"]
         assert not [w for w in texts.BANNED_WORDS if w in c["text"] + c["detail"]]
 
 

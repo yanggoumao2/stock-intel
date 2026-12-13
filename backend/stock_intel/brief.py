@@ -27,11 +27,11 @@ KINDS = ("announcement", "filing", "news", "research", "lhb")
 KIND_LABEL = {"announcement": "公告", "filing": "SEC文件", "news": "新闻", "research": "研报", "lhb": "龙虎榜"}
 
 SYSTEM = (
-    "你是严谨的证券资料整理助理，读者是股票新手。只依据用户给出的行情事实、财务摘要和资料条目，不得使用任何其他知识或臆测。"
+    "你是严谨的证券资料整理助理。只依据用户给出的行情事实、财务摘要和资料条目，不得使用任何其他知识或臆测。"
     "只输出 JSON。headline 是一句不超过 40 个汉字的话，尽量同时概括近期走势、财务情况和最重要的事项；"
     "headline 和 note 里不得出现任何数字"
     "（数字由网页另行显示），不得出现方括号。headline_refs 列出 headline 依据的条目编号，只能是 D 编号、“行情”或“财务”。"
-    "event_notes 必须给列出的每一个“重要事项”各写一条，每条 note 用一句不含数字的大白话说明这条公告讲了什么，不判断好坏。"
+    "event_notes 必须给列出的每一个“重要事项”各写一条，每条 note 用一句简短、中性、不含数字的话概括这条公告的内容，不解释，不判断好坏。"
     "写走势和财务的方向时，必须和给出的行情事实、财务事实一致。"
     "某条资料没有点名该公司时，只能作为市场背景。不要凭常识推断行业、概念或业务。"
     "只描述，不评价，不预测，不建议。不预测涨跌，不评价贵或便宜。不得出现这些词：" + "、".join(texts.BANNED_WORDS) + "。"
@@ -231,7 +231,7 @@ def fallback_headline(cards: list[dict], evs: list, fin: list[dict] | None = Non
 # ---------------- prompt ----------------
 def build_prompt(inp: Inputs, cards: list[dict], evs: list, fin_lines: list[str] | None,
                  freshness: dict, fin_period: str | None = None, fin: list[dict] | None = None) -> str:
-    lines = [f"标的：{inp.name or inp.symbol}（{inp.symbol}）", "", "【行情事实】（程序已算好，前复权日线）"]
+    lines = [f"标的：{inp.name or inp.symbol}（{inp.symbol}）", "", "【行情事实】（程序已算好，前复权日线；区间位置 0% 为最低、100% 为最高）"]
     if freshness.get("as_of"):
         lines.append(f"行情截至 {freshness['as_of']}" + ("（可能过期）" if freshness.get("stale") else ""))
     lines += [c["text"] for c in cards] or ["无行情数据"]

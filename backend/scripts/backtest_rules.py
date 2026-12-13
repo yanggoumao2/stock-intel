@@ -1,4 +1,4 @@
-"""Offline backtest of the elder's rules (indicators.rule_states) on market_bars_1d. Report for Kunyu only.
+"""Offline backtest of the custom rules (indicators.rule_states) on market_bars_1d. Internal report.
 
 For every day a rule is "met", it takes the return from that day's close to the close 5 / 10 / 20 trading days
 later, and compares the distribution with the same horizons over ALL eligible days of the same stocks (the
@@ -132,7 +132,7 @@ NAMES = {"baseline": "全部交易日（基准）", "red_long_simple": f"对照�
 
 
 def report(accs: dict[str, Acc], meta: dict) -> str:
-    L = ["# 长辈转述的看盘规则：离线回测（只给 Kunyu 看）", "",
+    L = ["# 自定义规则：离线回测", "",
          f"- 生成时间：{datetime.now():%Y-%m-%d %H:%M}",
          f"- 数据：market_bars_1d（腾讯前复权日线），{meta['symbols']} 只股票，{meta['start']} 至 {meta['end']}",
          f"- 其中最后一根日线比样本末日早 30 天以上（已退市或长期停牌）的：{meta['stale']} 只",
@@ -162,7 +162,7 @@ def report(accs: dict[str, Acc], meta: dict) -> str:
                      f"{s['q1']:+.2f} / {s['q3']:+.2f} | {s['mean']:+.2f} | {s['up'] * 100:.1f}% | "
                      f"{a.gap / a.n * 100:.1f}% |")
         L.append("")
-    L += ["“一红指标小于10”的含义还在向长辈确认，没有回测。", ""]
+    L += ["“一红指标小于10”未定义，没有回测。", ""]
     return "\n".join(L)
 
 

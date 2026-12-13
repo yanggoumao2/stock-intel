@@ -135,14 +135,14 @@ public class MainActivity extends BridgeActivity {
         String host = u.getHost() + (u.getPort() == -1 ? "" : ":" + u.getPort());
         String current = ServerConfigPlugin.savedUrl(this);
         StringBuilder msg = new StringBuilder();
-        msg.append("服务器地址：").append(link.server);
+        msg.append("服务器：").append(link.server);
         if (current != null && !current.equals(link.server)) {
-            msg.append("\n\n当前连接的是：").append(current).append("\n确认后会切换过去。");
+            msg.append("\n当前：").append(current);
         }
         if (ServerAddress.isCleartext(link.server)) {
-            msg.append("\n\n注意：这是明文 http 连接，只应在局域网或 Tailscale 里使用。");
+            msg.append("\n⚠ 未加密连接");
         }
-        msg.append("\n\n如果这不是你自己刚扫的码或点的链接，请选“取消”。");
+        msg.append("\n\n非本人操作请取消。");
         pairDialog = new AlertDialog.Builder(this)
             .setTitle("要连接到 " + host + " 吗？")
             .setMessage(msg.toString())

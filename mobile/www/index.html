@@ -11,21 +11,20 @@
 <main>
   <div class="brand"><span class="logo">⌁</span><b>股票情报</b><small>STOCK INTEL // TERMINAL</small></div>
   <h1 id="title">连接服务器</h1>
-  <p class="hint" id="hint">填写网站地址，例如 <code>https://stock.example.com</code>；局域网或 Tailscale 里也可以用 <code>http://192.168.1.20:8600</code>。以后可以在“我的 → 切换服务器”里修改。</p>
+  <p class="hint" id="hint">服务器地址</p>
   <form id="f">
     <input id="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://stock.example.com" required>
-    <p class="warn" id="warn" hidden>明文连接，仅限局域网 / Tailscale，密码可能被同网络的人看到。</p>
+    <p class="warn" id="warn" hidden>⚠ 未加密连接，仅限局域网 / Tailscale</p>
     <button type="submit">连接</button>
   </form>
   <form id="pf" class="paste">
     <h2>粘贴连接链接</h2>
-    <p class="hint">在电脑上打开“我的 → 连接手机”，复制链接后粘贴到这里。带一次性码的链接可以免输密码登录。已经连着别的服务器？直接用手机相机扫电脑上的二维码就能切换，切换前会先问你确认。</p>
+    <p class="hint">来自电脑端“我的 → 连接手机”</p>
     <input id="link" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/pair#c=… 或 stockintel://…" required>
     <button type="submit" class="ghost">用链接连接</button>
   </form>
   <p class="status" id="status"></p>
   <p class="err" id="err"></p>
-  <p class="foot">地址只保存在本机。App 只是外壳，登录和数据都来自你填写的服务器。</p>
 </main>
 <script>
 (function () {
@@ -46,7 +45,7 @@
     return (priv ? 'http://' : 'https://') + s;
   }
   function looksLikeLink(s) { return /^stockintel:/i.test(s) || /\/pair\/?([?#].*)?$/i.test(s); }
-  if (!SC) { say('', '内部错误：找不到 ServerConfig 插件'); return; }
+  if (!SC) { say('', '内部错误，请重启 App'); return; }
   SC.get().then(function (r) {
     if ($('url') && r.url) { $('url').value = r.url; $('title').textContent = '切换服务器'; showWarn(); }
     if ($('cur')) $('cur').textContent = r.url || '未设置';

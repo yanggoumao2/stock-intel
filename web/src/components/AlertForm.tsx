@@ -30,7 +30,7 @@ export default function AlertForm({ symbol, name, last, preset, onClose, onSaved
     setBusy(true); setErr("");
     api.createAlert({ symbol: sym, kind, threshold: needsValue ? toStored(kind, t) : null, enabled: true, note })
       .then(onSaved)
-      .catch((e) => setErr(e.status === 404 ? "提醒暂时保存不了，请稍后再试。" : e.message))
+      .catch((e) => setErr(e.status === 404 ? "保存失败" : e.message))
       .finally(() => setBusy(false));
   };
 
@@ -63,16 +63,10 @@ export default function AlertForm({ symbol, name, last, preset, onClose, onSaved
         </label>
       )}
       {needsValue && Number(threshold) > 0 && <div className="small">将在 <b>{conditionText(kind, toStored(kind, Number(threshold)))}</b> 时提醒你。</div>}
-      {kind === "new_announcement" && <div className="small muted">规则创建后出现的每条新公告都会通知一次。</div>}
       {isRule && (
-        <div className="small rule-note">
-          <div>将在 <b>{conditionText(kind, null)}</b> 时提醒你。</div>
-          <div className="muted">每个交易日收盘、日线更新后检查一次，同一天最多提醒一次；行情没更新的那天不检查。
-            条件来自一位长辈转述的看盘经验，未经验证；提醒只告诉你现象出现了，不代表该做什么。</div>
-        </div>
+        <div className="small rule-note">将在 <b>{conditionText(kind, null)}</b> 时提醒你。</div>
       )}
       <label className="field">备注（可选）<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      {!isRule && <div className="xs dim">价格类提醒同一交易日只触发一次；在行情更新后检查（A 股盘中约每 5 分钟）。</div>}
       {err && <div className="error small">{err}</div>}
     </Modal>
   );

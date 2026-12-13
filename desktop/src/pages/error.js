@@ -6,18 +6,18 @@
   var TEXT = {
     offline: {
       title: "服务器暂时不可用",
-      why: ["服务器能连上，但后面的数据服务器可能在休眠或重启。", "通常过一会儿会自己恢复，这里会自动重试。"]
+      why: []
     },
     cert: {
-      title: "安全证书无效，已停止连接",
-      why: ["这个地址的 https 证书无效或已过期。为了保护你的账号，软件不会继续连接。", "请联系给你软件的人确认地址，或点“换服务器”。"]
+      title: "证书无效，已停止连接",
+      why: []
     },
     unreachable: {
-      title: "暂时连不上服务器",
-      why: ["服务器那台电脑休眠或关机了。", "这台电脑的网络断了。", "服务器地址换了（点“换服务器”修改）。"]
+      title: "连接失败",
+      why: ["请检查网络和服务器地址"]
     }
   };
-  if (!S) { $("title").textContent = "内部错误：外壳接口不可用，请重新打开软件"; return; }
+  if (!S) { $("title").textContent = "内部错误，请重新打开软件"; return; }
   var left = EVERY;
   var timer = null;
   function tick() {

@@ -1,5 +1,5 @@
-"""MACD and activity as pure functions over ascending daily bars, plus the rule checks quoted by an elder user
-("长辈转述的看盘规则（个人经验，未经验证）"). See docs in the 2026-12-12 discussion (final-plan.md, r2-reader.md).
+"""MACD and activity as pure functions over ascending daily bars, plus the custom rule checks shown on the stock
+page and used by rule alerts.
 
 The checks only say whether a described pattern is present in the data. They are not predictions or advice, and
 all thresholds are adjustable conventions, not statistical findings.
@@ -27,15 +27,15 @@ DEFAULTS = {
     "amp_big": 7.0,           # amplitude (%) counted by amp_ge7_days_5
 }
 
-ORIGIN = "长辈转述的看盘规则（个人经验，未经验证）"
+ORIGIN = "自定义规则"
 
-# The elder's words, shown only in the "quote" field (they contain words the program itself must not use).
+# Short neutral rule definitions (the "quote" field is kept in the API for compatibility).
 QUOTES = {
-    "green_shrink": "绿柱开始缩买，红柱开始缩卖",
-    "red_shrink": "绿柱开始缩买，红柱开始缩卖",
-    "red_long": "红柱拉得有几天较长了就卖，不等缩，卖就提前点……估计红柱拉不长将缩就要处理",
-    "activity_up": "活跃度看两个，一是振幅变大，二是量比前面平均有放大；一段时间同时出现这2个现象，说明活跃度开始增大",
-    "first_red_lt10": "maCd 可以买时，如果一红指标小于10，是标准介入信号",
+    "green_shrink": "MACD 绿柱开始缩短",
+    "red_shrink": "MACD 红柱开始缩短",
+    "red_long": "MACD 红柱连续较长且增速放慢",
+    "activity_up": "振幅和成交量同时放大",
+    "first_red_lt10": "一红指标小于10",
 }
 
 LABELS = {
@@ -43,7 +43,7 @@ LABELS = {
     "red_shrink": "红柱开始缩短",
     "red_long": "红柱已连续较长，且变长的速度放慢",
     "activity_up": "振幅和成交量同时变大",
-    "first_red_lt10": "“一红指标小于10”（含义待长辈确认）",
+    "first_red_lt10": "一红指标小于10",
 }
 
 ALERT_KIND = {"green_shrink": "macd_green_shrink", "red_shrink": "macd_red_shrink", "red_long": "macd_red_long",
@@ -158,8 +158,7 @@ F_LONG = ("三条同时成立：① 红柱连续至少 {min_red_days} 天（含�
 F_ACT = ("振幅 =（最高−最低）÷ 前一天收盘。近 {act_recent} 日平均振幅 ÷ 之前 {act_base} 日平均振幅 ≥ {amp_ratio}，"
          "且近 {act_recent} 日平均成交量 ÷ 之前 {act_base} 日平均成交量 ≥ {vol_ratio}；两项同时成立的天数连续不超过 "
          "{act_max_days} 天，算“开始”。")
-F_LT10 = ("原话的意思还没确认：MACD 柱的数值和股价有关，10 元左右的股票通常只有零点几，“小于10”几乎总是成立，"
-          "所以这里不做判断，等长辈确认。")
+F_LT10 = "未定义，暂不检查"
 
 
 def _formula(tpl: str, p: dict) -> str:
@@ -273,7 +272,7 @@ def rule_states(bars, params: dict | None = None) -> list[dict]:
         _, _, h = macd([b.close for b in bars])
         out += [_green_shrink(h, p), _red_shrink(h, p), _red_long(h, p, first_valid=WARMUP - 1)]
     out.append(_activity_rule(bars, p))
-    out.append(_state("first_red_lt10", "pending", "这条规则的意思还在向长辈确认，暂不判断", F_LT10, {}, {}))
+    out.append(_state("first_red_lt10", "pending", "未定义，暂不检查", F_LT10, {}, {}))
     return out
 
 

@@ -10,9 +10,9 @@
 <body>
 <main>
   <div class="brand"><span class="logo">⌁</span><b>股票情报</b><small>STOCK INTEL // TERMINAL</small></div>
-  <h1>连不上服务器</h1>
+  <h1>连接失败</h1>
   <p class="hint">当前地址：<code id="cur">—</code></p>
-  <p class="hint">可能是网络断了、服务器那台电脑在休眠，或者服务器地址变了。</p>
+  <p class="hint">请检查网络和服务器地址</p>
   <p class="err" id="err"></p>
   <div class="row">
     <button id="retry">重试</button>
@@ -23,7 +23,7 @@
 (function () {
   var N = window.StockIntelShell;
   function $(id) { return document.getElementById(id); }
-  if (!N) { $('err').textContent = '内部错误：App 接口不可用，请重启 App'; return; }
+  if (!N) { $('err').textContent = '内部错误，请重启 App'; return; }
   $('cur').textContent = N.serverUrl() || '未设置';
   $('retry').addEventListener('click', function () { N.retry(); });
   $('change').addEventListener('click', function () { N.changeServer(); });

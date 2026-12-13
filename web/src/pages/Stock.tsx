@@ -46,7 +46,7 @@ function Docs({ symbol, market, watched }: { symbol: string; market: string; wat
       <div className="subtabs">
         {kinds.map((k) => <button key={k.kind} className={`chip ${kind === k.kind ? "on" : ""}`} onClick={() => setKind(k.kind)}>{k.label}</button>)}
       </div>
-      <Async data={docs} empty={watched ? "暂无" : "暂无（加入自选后开始抓取新闻、研报和公告）"}>
+      <Async data={docs} empty={watched ? "暂无数据" : "暂无数据，加自选后更新"}>
         {(ds) => (
           <ul className="docs">
             {ds.map((d, i) => (
@@ -69,7 +69,7 @@ function Docs({ symbol, market, watched }: { symbol: string; market: string; wat
 function StockLhb({ symbol }: { symbol: string }) {
   const [rows, setRows] = useState<LhbRow[] | null>(null);
   useEffect(() => { setRows(null); api.stockLhb(symbol, 30).then(setRows).catch(() => setRows([])); }, [symbol]);
-  return <Async data={rows} empty="近期没有上榜记录">{(r) => <div style={{ margin: "0 calc(-1 * var(--s3))" }}><LhbTable rows={r} withDate /></div>}</Async>;
+  return <Async data={rows} empty="暂无上榜记录">{(r) => <div style={{ margin: "0 calc(-1 * var(--s3))" }}><LhbTable rows={r} withDate /></div>}</Async>;
 }
 
 function BriefTab({ symbol, onAlert, onOpenFin }: { symbol: string; onAlert: (p: AlertPreset) => void; onOpenFin: () => void }) {
@@ -130,7 +130,7 @@ export default function Stock() {
   const chg = wq?.change_pct ?? q?.change_pct ?? null;
   const d = chg == null ? "" : dir(chg);
   const toggleWatch = () => (watched ? api.unwatch(canon) : api.watch(canon))
-    .then(() => { reloadWatch(); say(watched ? "已移出自选" : "已加入自选，行情约一分钟内开始抓取"); })
+    .then(() => { reloadWatch(); say(watched ? "已移出自选" : "已加入自选"); })
     .catch((e) => say(e.message));
   const tabs = [
     { k: "brief", label: "AI 简报" },
@@ -155,7 +155,7 @@ export default function Stock() {
               </span>
             </div>
           ) : (
-            <div className="muted small">{watched ? "历史行情正在抓取，约一分钟后刷新。" : "加入自选后开始抓取行情。"}</div>
+            <div className="muted small">{watched ? "行情加载中" : "暂无行情，加自选后更新"}</div>
           )}
           {q && (
             <div className="stats num">
@@ -196,11 +196,10 @@ export default function Stock() {
               <div className="seg">
                 {SUBS.map((s) => <button key={s} className={sub === s ? "on" : ""} onClick={() => setSub(s)}>{s}</button>)}
               </div>
-              <button className="link small" onClick={() => { setMoreInd(false); setOverlays(["MA"]); setSub("VOL"); }}>恢复简洁</button>
+              <button className="link small" onClick={() => { setMoreInd(false); setOverlays(["MA"]); setSub("VOL"); }}>收起指标</button>
             </>
           ) : (
             <>
-              <span className="muted small">图上：<Term k="ma">均线</Term> · <Term k="vol">成交量柱</Term></span>
               <button className="link small" onClick={() => setMoreInd(true)}>更多指标</button>
             </>
           )}
@@ -208,14 +207,6 @@ export default function Stock() {
         {bars === undefined ? <div className="kline"><div className="empty" style={{ display: "grid" }}><Loading /></div></div> :
           bars && bars.bars.length > 0 ? <KLine data={bars} overlays={moreInd ? overlays : ["MA"]} sub={moreInd ? sub : "VOL"} /> :
           <div className="kline"><div className="empty" style={{ display: "grid" }}>暂无行情数据</div></div>}
-        <div className="chart-note">
-          {freq === "5m" ? "5 分钟线，交易时段每 5 分钟刷新" : <><Term k="fq">前复权</Term>；周 / 月 K 由日 K 聚合</>}，数据来自新浪财经。<Term k="kline">怎么看 K 线</Term>
-        </div>
-        {moreInd && sub === "MACD" && (
-          <div className="chart-note macd-note">
-            MACD 副图：柱子在 0 轴上方是红柱、下方是绿柱，柱子变短说明 DIF 和 DEA 两条线在靠近；两条线是 DIF（快）和 DEA（慢）。参数 12、26、9，和常见看盘软件相同。<Term k="macd">详细说明</Term>
-          </div>
-        )}
       </section>
 
       <Technicals symbol={canon} cn={cn} watched={watched}
@@ -236,7 +227,7 @@ export default function Stock() {
 
       {alerting && (
         <AlertForm symbol={canon} name={info.name} last={last} preset={preset} onClose={() => setAlerting(false)}
-          onSaved={() => { setAlerting(false); say("提醒已保存，可在“提醒”页管理"); }} />
+          onSaved={() => { setAlerting(false); say("提醒已保存"); }} />
       )}
       {toast}
     </div>

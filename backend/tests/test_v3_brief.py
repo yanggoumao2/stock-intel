@@ -55,7 +55,7 @@ def test_other_kinds_and_tag_wording():
     assert events.grade("filing", "8-K", {"form": "8-K"}).tier == 2
     assert events.grade("filing", "SC 13G", {"form": "SC 13G"}).tier == 3
     assert events.grade("lhb", "龙虎榜：某某").explainer == "lhb"
-    assert events.tag_text("bad").startswith("通常被视为利空") and events.tag_text("none") == "未分类"
+    assert events.tag_text("bad") == "利空" and events.tag_text("none") == "未分类"
     explainers = {r.explainer for r in events.CN_RULES if r.explainer} | {"lhb"}
     assert explainers == {"yjyg", "yjkb", "jiejin", "jianchi", "zengchi", "wenxun", "lian", "lhb"}  # the 8 cards
 
@@ -295,9 +295,8 @@ def test_program_copy_passes_the_copy_rules():
     program_texts += [r.desc for r in events.CN_RULES]
     hits = [t for t in program_texts if COPY_GREP.search(t)]
     assert hits == []
-    assert texts.DISCLAIMER == "这只是描述现状，不说明以后会涨还是会跌。"
-    # the frontend shows DISCLAIMER once under every "?"; repeating it in the detail would show it twice
-    assert not any(texts.DISCLAIMER in t for t in (texts.REL_DETAIL, texts.VOL_DETAIL, texts.RANGE_DETAIL))
+    # no disclaimers or caveat tails from the backend (the web app shows one global footer disclaimer)
+    assert not [t for t in program_texts if "不说明以后" in t or "长辈" in t]
     assert "买入" in brief.SYSTEM and "支撑" in brief.SYSTEM  # the model is told the banned words
 
 

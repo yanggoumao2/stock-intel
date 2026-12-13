@@ -3,10 +3,10 @@
   var S = window.StockIntelShell;
   var $ = function (id) { return document.getElementById(id); };
   var REASONS = {
-    unreachable: "⚠ 连不上这个地址。请检查地址有没有写错，或者服务器那台电脑有没有开着。",
-    offline: "⚠ 服务器能连上，但网站暂时不可用（数据服务器可能在休眠）。可以稍后再试。",
-    cert: "⚠ 这个地址的安全证书无效，为了安全不能连接。请向管理员确认地址。",
-    notours: "⚠ 这个地址能打开，但它不是股票情报服务器。"
+    unreachable: "⚠ 连接失败，请检查服务器地址",
+    offline: "⚠ 服务器暂时不可用，请稍后重试",
+    cert: "⚠ 证书无效，已停止连接",
+    notours: "⚠ 不是股票情报服务器"
   };
   function status(text, kind) {
     var el = $("status");
@@ -45,10 +45,10 @@
     });
     ul.hidden = !list || list.length === 0;
   }
-  if (!S) { status("内部错误：外壳接口不可用，请重新打开软件。", "warn"); return; }
+  if (!S) { status("内部错误，请重新打开软件", "warn"); return; }
   S.info().then(function (i) {
     if (!i) return;
-    $("ver").textContent = " 电脑版 " + i.version;
+    $("ver").textContent = "电脑版 " + i.version;
     if (i.server) {
       $("title").textContent = "切换服务器";
       $("url").value = i.server;
@@ -68,13 +68,13 @@
     detail("");
     status("正在检查 …", "");
     S.check($("url").value).then(function (r) {
-      if (!r) { status("内部错误，请重新打开软件。", "warn"); return; }
+      if (!r) { status("内部错误，请重新打开软件", "warn"); return; }
       if (!r.ok) {
         status(r.reason === "invalid" ? "⚠ " + r.error : (REASONS[r.reason] || REASONS.unreachable), "warn");
         detail(r.detail ? (r.origin || "") + "  " + r.detail : "");
         return;
       }
-      status("✓ 已连上，正在打开 …", "ok");
+      status("✓ 已连接，正在打开 …", "ok");
       return S.connect(r.origin);
     }).catch(function (err) {
       status(REASONS.unreachable, "warn");

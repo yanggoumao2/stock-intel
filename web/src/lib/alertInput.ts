@@ -18,7 +18,7 @@ export function conditionText(kind: AlertKind, threshold: number | null): string
     case "change_pct_above": return `当天涨幅达到 ${threshold}% 或以上`;
     case "change_pct_below":
       // older rules saved before this form existed may hold a positive number; show what the backend really checks
-      return threshold != null && threshold > 0 ? `当天涨跌幅低于 +${threshold}%（旧规则，几乎每天都会触发，建议删除重设）`
+      return threshold != null && threshold > 0 ? `当天涨跌幅低于 +${threshold}%（旧规则，请删除重设）`
         : `当天跌幅达到 ${Math.abs(threshold ?? 0)}% 或以上`;
     case "new_announcement": return "有新公告";
     case "macd_green_shrink": return "日线 MACD 绿柱开始缩短（收盘后检查）";

@@ -45,14 +45,19 @@ describe("parseStructured", () => {
 
 describe("user-facing wording", () => {
   it("event tags use the agreed neutral phrasing", () => {
-    expect([tagLabel("good"), tagLabel("bad"), tagLabel("none")]).toEqual(["通常被视为利好", "通常被视为利空", "未分类"]);
+    expect([tagLabel("good"), tagLabel("bad"), tagLabel("none")]).toEqual(["利好", "利空", "未分类"]);
   });
 
-  it("every explainer referenced by the contract exists and has all four parts", () => {
+  it("every explainer referenced by the contract exists with a title and a terse definition", () => {
     const X = explainers as Record<string, Record<string, string>>;
     for (const k of ["yjyg", "yjkb", "jiejin", "jianchi", "zengchi", "wenxun", "lian", "lhb"]) {
-      for (const part of ["title", "what", "why", "watch", "where"]) expect(X[k]?.[part], `${k}.${part}`).toBeTruthy();
+      for (const part of ["title", "text"]) expect(X[k]?.[part], `${k}.${part}`).toBeTruthy();
+      expect(X[k].text.length, `${k} is short`).toBeLessThanOrEqual(60);
     }
+  });
+
+  it("glossary popups stay terse (one or two lines)", () => {
+    for (const [k, e] of Object.entries(glossary as Record<string, { text: string }>)) expect(e.text.length, k).toBeLessThanOrEqual(100);
   });
 
   it("static copy avoids the banned trading words", () => {

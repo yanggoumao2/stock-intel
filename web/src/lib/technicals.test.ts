@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fmtMoney, kv, parseTechnicals } from "./technicals";
+import { fmtMoney, kv, ORIGIN, parseTechnicals, STATUS_TEXT } from "./technicals";
 import { technicalsFixture } from "../dev/technicalsFixture";
-import { activitySentences, approxSentence, macdSentence, RULE_NOTE_FIXED, RULES_FOOT, TAIL_APPROX_CAVEAT, TAIL_CAVEAT } from "../components/Technicals";
+import { activitySentences, approxSentence, macdSentence } from "../components/Technicals";
 import { ALERT_KINDS, RULE_KINDS, needsThreshold } from "../api";
 import { conditionText } from "./alertInput";
 import glossary from "../content/glossary.json";
 
 // mirror of backend texts.BANNED_WORDS (docs/v3-copy-rules.md); program-written copy must contain none of them.
-// The elder's own words are exempt only inside the `quote` field, shown in quotation marks with the source.
+// The backend `quote` field is exempt because the page never renders it.
 const BANNED = [
   "买入", "卖出", "加仓", "减仓", "建仓", "清仓", "建议持有", "继续持有", "上车", "下车", "抄底", "逃顶", "低吸",
   "高抛", "追涨", "止盈", "止损", "割肉", "补仓", "支撑", "压力位", "阻力位", "目标价", "合理价", "安全边际", "突破",
@@ -31,8 +31,8 @@ describe("parseTechnicals", () => {
     expect(t.tail).toMatchObject({ method: "bill", window: "14:30-14:57", auction_amt: 31200000 });
     const ap = parseTechnicals(technicalsFixture("tech-approx"))!.tail!;
     expect(ap).toMatchObject({ method: "5m_approx", net_active: null, net_active_big: null, share_of_day: 0.18, price_change_pct: 1.2 });
-    expect(approxSentence(ap)).toBe("尾盘半小时成交 1.23 亿元，占全天 18.0%，这半小时价格涨 1.20%（5 分钟线量价近似，分不出买卖方，不是主力资金）");
-    expect(approxSentence({ ...ap, total: null, share_of_day: null, price_change_pct: -0.5 })).toBe("这半小时价格跌 0.50%（5 分钟线量价近似，分不出买卖方，不是主力资金）");
+    expect(approxSentence(ap)).toBe("尾盘半小时成交 1.23 亿元，占全天 18.0%，这半小时价格涨 1.20%");
+    expect(approxSentence({ ...ap, total: null, share_of_day: null, price_change_pct: -0.5 })).toBe("这半小时价格跌 0.50%");
   });
 
   it("drops malformed rules and unknown alert kinds instead of rendering them half-broken", () => {
@@ -49,7 +49,7 @@ describe("parseTechnicals", () => {
     expect(t.rules).toHaveLength(1);
     expect(t.rules[0].alert_kind).toBeNull();
     expect(t.tail).toBeNull();
-    expect(t.origin).toBe("长辈转述的看盘规则（个人经验，未经验证）");
+    expect(t.origin).toBe("规则");
   });
 
   it("null for garbage", () => {
@@ -111,17 +111,16 @@ describe("copy rules", () => {
       clean(`${v}/activity`, activitySentences(t).join(" "));
       clean(`${v}/tail`, t.tail?.note ?? "");
     }
-    clean("fixed", [TAIL_CAVEAT, TAIL_APPROX_CAVEAT, RULES_FOOT, RULE_NOTE_FIXED].join(" "));
     clean("approx", approxSentence(parseTechnicals(technicalsFixture("tech-approx"))!.tail!));
     const G = glossary as Record<string, { term: string; text: string; example?: string }>;
     for (const k of ["macd", "activity", "tail"]) clean(`glossary.${k}`, JSON.stringify(G[k]));
     for (const k of RULE_KINDS) clean(`alert ${k}`, conditionText(k, null) + ALERT_KINDS.find((a) => a.kind === k)!.label);
   });
 
-  it("the elder's words are only ever in quote, and the tail note never says 主力 without negation", () => {
-    const t = parseTechnicals(technicalsFixture("tech"))!;
-    expect(t.rules.some((r) => /买|卖/.test(r.quote))).toBe(true);
-    expect(TAIL_CAVEAT).toContain("不是主力资金");
+  it("no visible fixed copy refers to a person as the source of the rules", () => {
+    const G = glossary as Record<string, { term: string; text: string }>;
+    const visible = [ORIGIN, ...Object.values(STATUS_TEXT), ...Object.values(G).map((e) => e.term + e.text)].join(" ");
+    expect(visible).not.toMatch(/长辈|原话|转述|个人经验|未经验证/);
   });
 });
 

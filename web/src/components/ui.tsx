@@ -38,7 +38,6 @@ export function FxToggle() {
           <button role="radio" aria-checked={fx === "lite"} className={fx === "lite" ? "on" : ""} onClick={() => pick("lite")}>简洁</button>
         </div>
       </div>
-      <div className="xs muted" style={{ marginTop: 4 }}>简洁：关闭动画和扫描线，更省电。</div>
     </div>
   );
 }

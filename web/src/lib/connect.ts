@@ -65,9 +65,9 @@ export function candidateAddrs(publicUrls: string[] | undefined, origin: string)
 }
 
 export const ADDR_TEXT: Record<AddrClass, { mark: string; tone: "ok" | "info" | "warn"; hint: string }> = {
-  public: { mark: "✓", tone: "ok", hint: "任何能上网的手机都可以" },
-  private: { mark: "ⓘ", tone: "info", hint: "仅限你 Tailscale 里的手机，或同一 WiFi 的手机" },
-  plain: { mark: "⚠", tone: "warn", hint: "明文连接，密码可能被看到" },
+  public: { mark: "✓", tone: "ok", hint: "公网" },
+  private: { mark: "ⓘ", tone: "info", hint: "局域网 / Tailscale" },
+  plain: { mark: "⚠", tone: "warn", hint: "未加密" },
 };
 
 /** One-time codes are only ever offered for https addresses. */
