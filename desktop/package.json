@@ -1,7 +1,7 @@
 {
   "name": "stock-intel-desktop",
   "productName": "股票情报",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "股票情报 Windows 电脑版",
   "main": "src/main.js",
   "private": true,
